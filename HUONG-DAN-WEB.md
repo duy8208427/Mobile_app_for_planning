@@ -296,4 +296,3 @@ Restart backend một lần để `seed_planning_data()` chạy khi DB trống.
 | `push-github.ps1` | Đẩy repo lên GitHub |
 | `verify-production.ps1` | Kiểm tra `/health` API production |
 
-Tùy chọn: [`backend/Dockerfile`](backend/Dockerfile) để chạy API trong container thủ công (không bắt buộc khi dùng Vercel).
