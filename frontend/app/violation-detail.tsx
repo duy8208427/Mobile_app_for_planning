@@ -26,7 +26,6 @@ export default function ViolationDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { user } = useAuth();
-  const isStaff = user?.role === "manager" || user?.role === "admin";
   const isAdmin = user?.role === "admin";
   const [item, setItem] = useState<any>(null);
   const [error, setError] = useState("");
@@ -116,7 +115,7 @@ export default function ViolationDetail() {
                 )}
               </TouchableOpacity>
             ) : null}
-            {isStaff && item.status === "pending_review" && !item.case_id ? (
+            {isAdmin && item.status === "pending_review" && !item.case_id ? (
               <View style={styles.actions}>
                 <TouchableOpacity
                   disabled={busy}

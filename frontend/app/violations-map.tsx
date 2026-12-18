@@ -15,7 +15,9 @@ import MapHtmlView from "../src/components/MapHtmlView";
 import { api } from "../src/api";
 import { useAuth } from "../src/auth";
 import { colors, spacing } from "../src/theme";
-import { violationMapHtml } from "../src/mapHtml";
+import { violationMapHtml, type MapPoint } from "../src/mapHtml";
+import { caseDetailHref, formatDateTime } from "../src/cases";
+import PhotoStrip from "../src/components/PhotoStrip";
 
 type Violation = {
   id: string;
@@ -31,6 +33,15 @@ type Violation = {
   geometry?: unknown;
 };
 
+type CasePoint = MapPoint & {
+  address?: string | null;
+  created_at: string;
+  overdue?: boolean;
+  aerial_photos?: { image: string; sample?: boolean }[];
+};
+
+const pointPhotos = (p: CasePoint) => [...(p.photos || []), ...(p.aerial_photos || []).map((a) => a.image)];
+
 const RULE: Record<string, string> = {
   SAI_MDSD: "Sai mục đích đất",
   LAN_RANH: "Lấn ranh",
@@ -43,17 +54,18 @@ export default function ViolationsMap() {
   const isStaff = user?.role === "manager" || user?.role === "admin";
   const { height } = useWindowDimensions();
   const [items, setItems] = useState<Violation[]>([]);
+  const [points, setPoints] = useState<CasePoint[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     setError("");
     try {
-      const q = isStaff ? "" : "";
-      const data = await api(`/violations${q}`);
-      setItems(data);
+      const [dots, ai] = await Promise.all([api("/cases/map"), isStaff ? api("/violations") : []]);
+      setPoints(dots);
+      setItems(ai);
     } catch (e: any) {
-      setError(e?.message || "Không tải được nghi vấn");
+      setError(e?.message || "Không tải được bản đồ");
     }
   }, [isStaff]);
 
@@ -75,12 +87,33 @@ export default function ViolationsMap() {
     [items]
   );
 
-  const center: [number, number] = [
-    items.find((v) => v.longitude)?.longitude || 105.634,
-    items.find((v) => v.latitude)?.latitude || 10.457,
-  ];
+  const html = useMemo(() => {
+    const at = points[0] || items.find((v) => v.longitude && v.latitude);
+    return violationMapHtml(
+      geojson,
+      [at?.longitude || 105.634, at?.latitude || 10.457],
+      points.map((p) => ({
+        id: p.id,
+        code: p.code,
+        title: p.title,
+        status_label: p.status_label,
+        latitude: p.latitude,
+        longitude: p.longitude,
+        simulated: p.simulated,
+        photos: pointPhotos(p),
+      }))
+    );
+  }, [geojson, points, items]);
 
-  const html = useMemo(() => violationMapHtml(geojson, center), [geojson, center]);
+  const onMapMessage = useCallback(
+    (data: string) => {
+      try {
+        const id = JSON.parse(data)?.openCase;
+        if (points.some((p) => p.id === id)) router.push(caseDetailHref(id));
+      } catch {}
+    },
+    [points, router]
+  );
 
   return (
     <SafeAreaView style={styles.container} testID="violations-map-screen">
@@ -88,16 +121,16 @@ export default function ViolationsMap() {
         <TouchableOpacity onPress={() => router.back()} testID="violations-map-back">
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>{isStaff ? "Nghi vấn flycam" : "Công trình đã xác nhận"}</Text>
+        <Text style={styles.title}>{isStaff ? "Bản đồ sai phạm" : "Phản ánh của tôi"}</Text>
         <View style={{ width: 24 }} />
       </View>
       <Text style={styles.hint}>
         {isStaff
-          ? "Danh sách gợi ý AI — cần xác minh trên web quản trị trước khi công bố."
-          : "Chỉ hiện các trường hợp cán bộ đã xác nhận vi phạm."}
+          ? `${points.length} chấm đỏ là vị trí bị báo cáo, đang xử lý. Vùng tím là nghi vấn AI từ flycam, cần xác minh.`
+          : `${points.length} chấm đỏ là các vị trí bạn đã báo cáo và đang được xử lý.`}
       </Text>
-      <View style={{ height: Math.min(280, height * 0.35) }}>
-        <MapHtmlView html={html} />
+      <View style={{ height: Math.min(380, height * 0.42) }}>
+        <MapHtmlView html={html} onMessage={onMapMessage} />
       </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       <FlatList
@@ -114,9 +147,33 @@ export default function ViolationsMap() {
           />
         }
         contentContainerStyle={{ padding: spacing.lg }}
-        ListEmptyComponent={
-          <Text style={styles.empty}>Chưa có công trình trên bản đồ</Text>
+        ListHeaderComponent={
+          <View>
+            {points.map((p) => (
+              <View key={p.id} style={styles.card}>
+                <View style={{ flex: 1 }}>
+                  <TouchableOpacity testID={`case-point-${p.id}`} onPress={() => router.push(caseDetailHref(p.id))}>
+                    <View style={styles.pointHead}>
+                      <View style={styles.redDot} />
+                      <Text style={styles.rule}>{p.code}</Text>
+                      {p.simulated ? <Text style={styles.sim}>Giả lập</Text> : null}
+                      {p.overdue ? <Text style={styles.late}>Quá hạn</Text> : null}
+                    </View>
+                    <Text style={styles.reason} numberOfLines={2}>
+                      {p.title}
+                    </Text>
+                    <Text style={styles.meta}>
+                      {p.status_label} · {formatDateTime(p.created_at)}
+                    </Text>
+                  </TouchableOpacity>
+                  <PhotoStrip photos={pointPhotos(p)} />
+                </View>
+              </View>
+            ))}
+            {isStaff && items.length ? <Text style={styles.section}>NGHI VẤN AI TỪ FLYCAM</Text> : null}
+          </View>
         }
+        ListEmptyComponent={points.length ? null : <Text style={styles.empty}>Chưa có điểm sai phạm nào</Text>}
         renderItem={({ item }) => (
           <TouchableOpacity
             testID={`violation-row-${item.id}`}
@@ -171,6 +228,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
+  pointHead: { flexDirection: "row", alignItems: "center", gap: 6 },
+  redDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: "#DC2626" },
+  sim: { fontSize: 11, fontWeight: "700", color: "#B45309" },
+  late: { fontSize: 11, fontWeight: "700", color: colors.alert },
+  section: { fontSize: 11, fontWeight: "800", color: colors.textMuted, letterSpacing: 1, marginVertical: 8 },
   rule: { fontWeight: "800", color: colors.primary, fontSize: 12 },
   reason: { color: colors.text, marginTop: 4, fontSize: 14 },
   meta: { color: colors.textMuted, marginTop: 6, fontSize: 12 },

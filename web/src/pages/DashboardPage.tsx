@@ -50,7 +50,7 @@ export function DashboardPage() {
       {cstats && (
         <section className="mt-6">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-text-muted">Hồ sơ vụ việc</h2>
-          <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-6">
+          <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
             <Link
               to="/admin/cases"
               className="border border-border-subtle bg-surface-white p-4 hover:bg-background-base"
@@ -66,6 +66,19 @@ export function DashboardPage() {
               <p className="text-xs uppercase tracking-wide text-text-muted">Quá hạn</p>
               <p className={`mt-2 text-3xl font-bold ${cstats.overdue > 0 ? "text-accent-alert" : ""}`}>
                 {cstats.overdue}
+              </p>
+            </Link>
+            <Link
+              to="/admin/cases?status=de_xuat_cuong_che"
+              className="border border-border-subtle bg-surface-white p-4 hover:bg-background-base"
+            >
+              <p className="text-xs uppercase tracking-wide text-text-muted">Đề xuất cưỡng chế</p>
+              <p
+                className={`mt-2 text-3xl font-bold ${
+                  cstats.by_status.de_xuat_cuong_che ? "text-accent-alert" : ""
+                }`}
+              >
+                {cstats.by_status.de_xuat_cuong_che ?? 0}
               </p>
             </Link>
             {["1", "2", "3", "4"].map((ph) => (

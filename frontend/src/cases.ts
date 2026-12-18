@@ -5,8 +5,8 @@ import { api } from "./api";
 export type Role = "citizen" | "manager" | "admin";
 
 export function roleLabel(role?: string | null): string {
-  if (role === "admin") return "Cán bộ Quản lý";
-  if (role === "manager") return "Cán bộ Xử lý";
+  if (role === "admin") return "Admin";
+  if (role === "manager") return "Cán bộ khu vực";
   return "Người dân";
 }
 
@@ -32,7 +32,7 @@ export const ACTION_LABELS: Record<string, string> = {
   precheck: "Tiền kiểm online",
   assign: "Lập phiếu giao việc",
   accept: "Nhận việc, đến hiện trường",
-  submit_record: "Lập biên bản hiện trường",
+  submit_record: "Lập biên bản vi phạm hành chính",
   return_record: "Trả lại bổ sung biên bản",
   decide: "Ban hành quyết định xử phạt",
   report_continuing: "Vẫn tiếp tục thi công",
@@ -42,6 +42,14 @@ export const ACTION_LABELS: Record<string, string> = {
   request_reinspection: "Yêu cầu hậu kiểm",
   reinspect: "Trả kết quả hậu kiểm",
   close: "Đóng hồ sơ lưu trữ",
+  no_violation: "Kết luận không vi phạm",
+  commit: "Lập cam kết tự tháo dỡ",
+  recheck: "Kiểm tra lại sau cam kết",
+  remind_owner: "Đã nhắc chủ nhà",
+  confirm_fine: "Xác nhận đã nộp phạt",
+  redecide: "Ban hành quyết định mới",
+  record_enforcement: "Ghi kết quả cưỡng chế",
+  reassign: "Đổi cán bộ phụ trách",
 };
 
 export const ACTION_ICONS: Record<string, string> = {
@@ -58,11 +66,24 @@ export const ACTION_ICONS: Record<string, string> = {
   request_reinspection: "repeat-outline",
   reinspect: "checkmark-done-outline",
   close: "archive-outline",
+  no_violation: "checkmark-circle-outline",
+  commit: "create-outline",
+  recheck: "eye-outline",
+  remind_owner: "call-outline",
+  confirm_fine: "receipt-outline",
+  redecide: "hammer-outline",
+  record_enforcement: "shield-outline",
+  reassign: "swap-horizontal-outline",
 };
+
+/** Việc phụ: xếp sau việc chính của bước, không tự mở. */
+export const SECONDARY_ACTIONS = ["confirm_fine", "report_continuing", "remind_owner", "reassign"];
 
 export const SOURCE_LABELS: Record<string, string> = {
   citizen_report: "Phản ánh của người dân",
+  hamlet_report: "Ấp phản ánh",
   ai_violation: "Cảnh báo AI (flycam)",
+  aerial: "Ảnh bay chụp",
 };
 
 export type CatalogViolation = {
@@ -89,19 +110,28 @@ export type Catalog = {
   steps: Record<string, string>;
   actions: Record<string, { label: string; step: number }>;
   authority_limit: { to_chuc: number; ca_nhan: number };
+  deadlines: Record<string, number>;
+  remind_methods: Record<string, string>;
+  close_reasons: Record<string, string>;
+  file_kinds: Record<string, string>;
   permit_days: { house: number; project: number; check: number; demolish: number };
   legal_note: string;
 };
 
 let catalogCache: Catalog | null = null;
+let catalogAt = 0;
 let catalogPromise: Promise<Catalog> | null = null;
+/** Thời hạn do Admin cấu hình có thể đổi khi app đang mở. */
+const CATALOG_TTL = 60_000;
 
 export function loadCatalog(): Promise<Catalog> {
-  if (catalogCache) return Promise.resolve(catalogCache);
+  if (catalogCache && Date.now() - catalogAt < CATALOG_TTL) return Promise.resolve(catalogCache);
   if (!catalogPromise) {
     catalogPromise = api("/violation-catalog")
       .then((c: Catalog) => {
         catalogCache = c;
+        catalogAt = Date.now();
+        catalogPromise = null;
         return c;
       })
       .catch((e) => {

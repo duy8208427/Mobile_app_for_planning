@@ -1,22 +1,16 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  ActivityIndicator,
-  Switch,
-} from "react-native";
+import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { api } from "../api";
-import { colors, spacing } from "../theme";
+import { colors } from "../theme";
 import {
   ACTION_ICONS,
   ACTION_LABELS,
+  SECONDARY_ACTIONS,
   askConfirm,
   caseDetailHref,
+  formatDate,
   formatMoney,
   isValidIsoDate,
   isoInDays,
@@ -26,134 +20,21 @@ import {
   type Catalog,
 } from "../cases";
 import PhotoPicker, { totalPhotoChars } from "./PhotoPicker";
-
-// ---------------------------------------------------------------------------
-// Small form primitives
-// ---------------------------------------------------------------------------
-export function FieldLabel({ children }: { children: ReactNode }) {
-  return <Text style={styles.label}>{children}</Text>;
-}
-
-function Input(props: React.ComponentProps<typeof TextInput> & { multilineHeight?: number }) {
-  const { multilineHeight, style, ...rest } = props;
-  return (
-    <TextInput
-      placeholderTextColor={colors.textMuted}
-      {...rest}
-      style={[
-        styles.input,
-        rest.multiline && { minHeight: multilineHeight || 80, textAlignVertical: "top" },
-        style,
-      ]}
-    />
-  );
-}
-
-function Chips<T extends string>({
-  options,
-  value,
-  onChange,
-  testIDPrefix,
-}: {
-  options: { value: T; label: string }[];
-  value: T | null | undefined;
-  onChange: (v: T) => void;
-  testIDPrefix?: string;
-}) {
-  return (
-    <View style={styles.chips}>
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <TouchableOpacity
-            key={o.value}
-            testID={testIDPrefix ? `${testIDPrefix}-${o.value}` : undefined}
-            style={[styles.chip, on && styles.chipOn]}
-            onPress={() => onChange(o.value)}
-          >
-            <Text style={[styles.chipText, on && { color: "#fff" }]}>{o.label}</Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-  );
-}
-
-function DateField({ value, onChange, quick }: { value: string; onChange: (v: string) => void; quick: number[] }) {
-  return (
-    <View>
-      <Input value={value} onChangeText={onChange} placeholder="YYYY-MM-DD" autoCapitalize="none" />
-      <View style={[styles.chips, { marginTop: 6 }]}>
-        {quick.map((n) => {
-          const iso = isoInDays(n);
-          const on = iso === value;
-          return (
-            <TouchableOpacity key={n} style={[styles.chipSm, on && styles.chipOn]} onPress={() => onChange(iso)}>
-              <Text style={[styles.chipSmText, on && { color: "#fff" }]}>+{n} ngày</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
-
-function SwitchRow({ label, value, onChange, hint }: { label: string; value: boolean; onChange: (v: boolean) => void; hint?: string }) {
-  return (
-    <View style={styles.switchRow}>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.switchLabel}>{label}</Text>
-        {hint ? <Text style={styles.switchHint}>{hint}</Text> : null}
-      </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.border }} />
-    </View>
-  );
-}
-
-function SubmitButton({ label, onPress, busy, tone = "primary", testID }: {
-  label: string;
-  onPress: () => void;
-  busy?: boolean;
-  tone?: "primary" | "danger" | "success";
-  testID?: string;
-}) {
-  const bg = tone === "danger" ? colors.alert : tone === "success" ? colors.success : colors.primary;
-  return (
-    <TouchableOpacity
-      testID={testID}
-      style={[styles.submit, { backgroundColor: bg }, busy && { opacity: 0.6 }]}
-      onPress={onPress}
-      disabled={busy}
-    >
-      {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>{label}</Text>}
-    </TouchableOpacity>
-  );
-}
-
-function InfoBox({ children, tone = "info" }: { children: ReactNode; tone?: "info" | "warn" | "danger" }) {
-  const map = {
-    info: { bg: "#EFF6FF", border: "#BFDBFE", color: "#1E3A8A", icon: "information-circle-outline" },
-    warn: { bg: "#FFFBEB", border: "#FDE68A", color: "#92400E", icon: "warning-outline" },
-    danger: { bg: "#FEF2F2", border: "#FECACA", color: "#991B1B", icon: "alert-circle-outline" },
-  }[tone];
-  return (
-    <View style={[styles.infoBox, { backgroundColor: map.bg, borderColor: map.border }]}>
-      <Ionicons name={map.icon as any} size={16} color={map.color} />
-      <Text style={[styles.infoText, { color: map.color }]}>{children}</Text>
-    </View>
-  );
-}
+import { Chips, DateField, FieldLabel, InfoBox, Input, SubmitButton, SwitchRow, styles, type FormProps } from "./FormParts";
+import {
+  CommitForm,
+  ConfirmFineForm,
+  EnforcementForm,
+  NoViolationForm,
+  OfficerPicker,
+  ReassignForm,
+  RecheckForm,
+  RemindForm,
+} from "./CaseActionsExtra";
 
 // ---------------------------------------------------------------------------
 // Types and helpers
 // ---------------------------------------------------------------------------
-type FormProps = {
-  caseData: any;
-  catalog: Catalog | null;
-  officers: { id: string; full_name: string }[];
-  submit: (payload: Record<string, any>, opts?: { confirm?: { title: string; message: string } }) => Promise<void>;
-  busy: boolean;
-};
 
 const codeOptions = (catalog: Catalog | null) =>
   (catalog?.violations || []).map((v) => ({ value: v.code, label: v.name }));
@@ -179,6 +60,7 @@ function PrecheckForm({ caseData, catalog, submit, busy }: FormProps) {
   const [result, setResult] = useState<"violation" | "no_violation">("violation");
   const [code, setCode] = useState<string | null>(caseData.violation_code || caseData.suggested_code || null);
   const [note, setNote] = useState("");
+  const [closeReason, setCloseReason] = useState("nhan_nham");
 
   useEffect(() => {
     api(`/cases/${caseData.id}/precheck-context`)
@@ -276,7 +158,16 @@ ${ctx.suggestion_reason}` : ""}
           <FieldLabel>HÀNH VI NGHI VẤN</FieldLabel>
           <Chips options={codeOptions(catalog)} value={code} onChange={setCode} />
         </>
-      ) : null}
+      ) : (
+        <>
+          <FieldLabel>LÝ DO ĐÓNG HỒ SƠ</FieldLabel>
+          <Chips
+            options={["nhan_nham", "khong_vi_pham"].map((k) => ({ value: k, label: catalog?.close_reasons?.[k] || k }))}
+            value={closeReason}
+            onChange={setCloseReason}
+          />
+        </>
+      )}
       <FieldLabel>GHI CHÚ</FieldLabel>
       <Input value={note} onChangeText={setNote} multiline placeholder="Kết quả đối chiếu bản đồ, giấy phép..." />
       <SubmitButton
@@ -288,6 +179,7 @@ ${ctx.suggestion_reason}` : ""}
             {
               result,
               violation_code: result === "violation" ? code || undefined : undefined,
+              close_reason: result === "no_violation" ? closeReason : undefined,
               note: note.trim() || undefined,
               permit_checked: !!ctx?.permits_loaded,
               zone_checked: !!ctx?.zone,
@@ -305,21 +197,16 @@ ${ctx.suggestion_reason}` : ""}
 // ---------------------------------------------------------------------------
 // Admin: giao việc
 // ---------------------------------------------------------------------------
-function OfficerPicker({ officers, value, onChange }: { officers: FormProps["officers"]; value: string | null; onChange: (v: string) => void }) {
-  if (!officers.length) return <Text style={styles.ctxMuted}>Chưa có Cán bộ Xử lý nào.</Text>;
-  return <Chips options={officers.map((o) => ({ value: o.id, label: o.full_name }))} value={value} onChange={onChange} />;
-}
-
-function AssignForm({ caseData, officers, submit, busy }: FormProps) {
+function AssignForm({ caseData, catalog, officers, submit, busy }: FormProps) {
   const [officerId, setOfficerId] = useState<string | null>(caseData.assignment?.officer_id || null);
-  const [due, setDue] = useState(isoInDays(3));
+  const [due, setDue] = useState(isoInDays(catalog?.deadlines.inspection_days ?? 3));
   const [instructions, setInstructions] = useState("");
   useEffect(() => {
-    if (!officerId && officers.length) setOfficerId(officers[0].id);
+    if (!officerId && officers?.length) setOfficerId(officers[0].id);
   }, [officers, officerId]);
   return (
     <View>
-      <FieldLabel>CÁN BỘ XỬ LÝ</FieldLabel>
+      <FieldLabel>CÁN BỘ KHU VỰC</FieldLabel>
       <OfficerPicker officers={officers} value={officerId} onChange={setOfficerId} />
       <FieldLabel>HẠN KIỂM TRA THỰC ĐỊA</FieldLabel>
       <DateField value={due} onChange={setDue} quick={[1, 3, 5, 7]} />
@@ -329,7 +216,7 @@ function AssignForm({ caseData, officers, submit, busy }: FormProps) {
         busy={busy}
         label="Giao việc"
         onPress={() => {
-          if (!officerId) return notify("Thiếu thông tin", "Chọn Cán bộ Xử lý.");
+          if (!officerId) return notify("Thiếu thông tin", "Chọn Cán bộ khu vực.");
           if (!isValidIsoDate(due)) return notify("Ngày không hợp lệ", "Nhập hạn theo dạng YYYY-MM-DD.");
           submit({ officer_id: officerId, due_date: due, instructions: instructions.trim() || undefined });
         }}
@@ -371,8 +258,15 @@ function SubmitRecordForm({ caseData, catalog, submit, busy }: FormProps) {
   const [subject, setSubject] = useState<string | null>(caseData.subject_type || "ca_nhan");
   const [stopOrder, setStopOrder] = useState(true);
   const [photos, setPhotos] = useState<string[]>([]);
+  const [recordPhotos, setRecordPhotos] = useState<string[]>([]);
+  const [reason, setReason] = useState("");
+  // Bỏ qua thời hạn cam kết (chống đối, xây tiếp): phải ghi lý do
+  const early = caseData.status === "dang_cam_ket";
 
   const onSubmit = () => {
+    if (early && !reason.trim()) {
+      return notify("Thiếu thông tin", "Ghi lý do lập biên bản khi chưa kiểm tra xong cam kết.");
+    }
     if (!recordNo.trim() || !description.trim() || !vName.trim()) {
       return notify("Thiếu thông tin", "Nhập số biên bản, nội dung vi phạm và tên người vi phạm.");
     }
@@ -382,6 +276,7 @@ function SubmitRecordForm({ caseData, catalog, submit, busy }: FormProps) {
     if (!stopOrder) {
       return notify("Bắt buộc", "Biên bản phải kèm yêu cầu chấm dứt hành vi vi phạm (Điều 87).");
     }
+    if (!recordPhotos.length) return notify("Thiếu ảnh", "Cần ảnh chụp biên bản đã ký.");
     if (!photos.length) return notify("Thiếu ảnh", "Cần ít nhất 1 ảnh bằng chứng hiện trường.");
     submit({
       record_no: recordNo.trim(),
@@ -396,11 +291,22 @@ function SubmitRecordForm({ caseData, catalog, submit, busy }: FormProps) {
       subject_type: subject,
       stop_order: true,
       photos,
+      record_photos: recordPhotos,
+      note: reason.trim() || undefined,
     });
   };
 
   return (
     <View>
+      {early ? (
+        <>
+          <InfoBox tone="warn">
+            Hộ dân đang trong thời gian cam kết. Chỉ lập biên bản ngay khi hộ dân chống đối hoặc tiếp tục xây.
+          </InfoBox>
+          <FieldLabel>LÝ DO LẬP BIÊN BẢN NGAY *</FieldLabel>
+          <Input value={reason} onChangeText={setReason} multiline placeholder="Vẫn tiếp tục xây, không hợp tác..." testID="record-reason-input" />
+        </>
+      ) : null}
       <FieldLabel>SỐ BIÊN BẢN *</FieldLabel>
       <Input value={recordNo} onChangeText={setRecordNo} placeholder="VD: 12/BB-VPHC" testID="record-no-input" />
       <FieldLabel>NỘI DUNG VI PHẠM *</FieldLabel>
@@ -428,7 +334,22 @@ function SubmitRecordForm({ caseData, catalog, submit, busy }: FormProps) {
         value={stopOrder}
         onChange={setStopOrder}
       />
-      <PhotoPicker label="ẢNH BẰNG CHỨNG HIỆN TRƯỜNG * (1–6)" photos={photos} onChange={setPhotos} max={6} testID="record-photos" />
+      <PhotoPicker
+        label="ẢNH CHỤP BIÊN BẢN ĐÃ KÝ * (1–4)"
+        photos={recordPhotos}
+        onChange={setRecordPhotos}
+        max={4}
+        otherChars={totalPhotoChars(photos)}
+        testID="record-document-photos"
+      />
+      <PhotoPicker
+        label="ẢNH BẰNG CHỨNG HIỆN TRƯỜNG * (1–6)"
+        photos={photos}
+        onChange={setPhotos}
+        max={6}
+        otherChars={totalPhotoChars(recordPhotos)}
+        testID="record-photos"
+      />
       <SubmitButton busy={busy} label="Gửi biên bản" onPress={onSubmit} testID="action-submit-record-submit" />
     </View>
   );
@@ -446,7 +367,7 @@ function ReturnRecordForm({ submit, busy }: FormProps) {
       <SubmitButton
         busy={busy}
         tone="danger"
-        label="Trả lại cho Cán bộ Xử lý"
+        label="Trả lại cho Cán bộ khu vực"
         onPress={() => {
           if (!note.trim()) return notify("Thiếu thông tin", "Cần ghi rõ nội dung cần bổ sung.");
           submit({ note: note.trim() });
@@ -459,16 +380,17 @@ function ReturnRecordForm({ submit, busy }: FormProps) {
 // ---------------------------------------------------------------------------
 // Admin: ban hành quyết định
 // ---------------------------------------------------------------------------
-function DecideForm({ caseData, catalog, submit, busy }: FormProps) {
+function DecideForm({ caseData, catalog, submit, busy, again }: FormProps & { again?: boolean }) {
   const [decisionNo, setDecisionNo] = useState("");
-  const [code, setCode] = useState<string | null>(caseData.violation_code || null);
+  const [code, setCode] = useState<string | null>(again ? "TIEP_TUC_SAU_BIEN_BAN" : caseData.violation_code || null);
   const [workType, setWorkType] = useState<string | null>(caseData.work_type || "a");
   const [subject, setSubject] = useState<string | null>(caseData.subject_type || "ca_nhan");
   const [state, setState] = useState<string | null>(caseData.construction_state || "dang_thi_cong");
   const [amountText, setAmountText] = useState("");
   const [remedy, setRemedy] = useState("");
   const [extra, setExtra] = useState("");
-  const [deadline, setDeadline] = useState(isoInDays(30));
+  const [deadline, setDeadline] = useState(isoInDays(catalog?.deadlines.demolish_days ?? 15));
+  const [photos, setPhotos] = useState<string[]>([]);
   const [usePermit, setUsePermit] = useState(true);
 
   const violation = useMemo(() => catalog?.violations.find((v) => v.code === code), [catalog, code]);
@@ -482,7 +404,7 @@ function DecideForm({ caseData, catalog, submit, busy }: FormProps) {
   const amount = parseInt(amountText.replace(/\D/g, ""), 10) || 0;
   const limit = catalog?.authority_limit?.[(subject as "to_chuc" | "ca_nhan") || "ca_nhan"];
   const exceeds = !!limit && amount > limit;
-  const permitEligible = !!violation?.permit_track && state === "dang_thi_cong";
+  const permitEligible = !again && !!violation?.permit_track && state === "dang_thi_cong";
   const permitTrack = permitEligible && usePermit;
   const permitDays = workType === "c" || workType === "d" ? catalog?.permit_days.project : catalog?.permit_days.house;
 
@@ -493,14 +415,14 @@ function DecideForm({ caseData, catalog, submit, busy }: FormProps) {
     setExtra(violation.extra_penalties || "");
   }, [violation]);
   useEffect(() => {
-    if (range && !k12) setAmountText(String(range.min));
-  }, [range?.min, range?.max, k12]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (range) setAmountText(String(range.min));
+  }, [range?.min, range?.max]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onSubmit = () => {
     if (!decisionNo.trim()) return notify("Thiếu thông tin", "Nhập số quyết định.");
     if (!code || !workType || !subject) return notify("Thiếu thông tin", "Chọn hành vi, loại công trình và đối tượng.");
     if (!amount) return notify("Thiếu thông tin", "Nhập mức phạt.");
-    if (range && !k12 && (amount < range.min || amount > range.max)) {
+    if (range && (amount < range.min || amount > range.max)) {
       return notify("Mức phạt ngoài khung", `Mức phạt phải trong khung ${formatMoney(range.min)} – ${formatMoney(range.max)}.`);
     }
     if (!permitTrack && !isValidIsoDate(deadline)) return notify("Ngày không hợp lệ", "Nhập hạn khắc phục dạng YYYY-MM-DD.");
@@ -515,6 +437,7 @@ function DecideForm({ caseData, catalog, submit, busy }: FormProps) {
         remedy: remedy.trim() || undefined,
         extra_penalties: extra.trim() || undefined,
         permit_track: permitTrack,
+        photos: photos.length ? photos : undefined,
         remedy_deadline: permitTrack ? undefined : deadline,
       },
       exceeds
@@ -530,7 +453,12 @@ function DecideForm({ caseData, catalog, submit, busy }: FormProps) {
 
   return (
     <View>
-      {caseData.repeat ? (
+      {again ? (
+        <InfoBox tone="warn">
+          Hộ dân vẫn xây sau quyết định {caseData.decision?.decision_no}. Quyết định mới áp dụng khoản 12 Điều 25; quyết định cũ
+          vẫn lưu trong hồ sơ và vẫn phải nộp phạt.
+        </InfoBox>
+      ) : caseData.repeat ? (
         <InfoBox tone="warn">
           Đã ghi nhận tiếp tục thi công sau biên bản ({caseData.repeat.clause === "k12" ? "khoản 12" : "khoản 11"} Điều 25).
         </InfoBox>
@@ -538,7 +466,11 @@ function DecideForm({ caseData, catalog, submit, busy }: FormProps) {
       <FieldLabel>SỐ QUYẾT ĐỊNH *</FieldLabel>
       <Input value={decisionNo} onChangeText={setDecisionNo} placeholder="VD: 25/QĐ-XPVPHC" testID="decision-no-input" />
       <FieldLabel>HÀNH VI VI PHẠM</FieldLabel>
-      <Chips options={codeOptions(catalog)} value={code} onChange={setCode} />
+      <Chips
+        options={codeOptions(catalog).filter((o) => !again || o.value === code)}
+        value={code}
+        onChange={setCode}
+      />
       {violation ? <Text style={styles.hint}>Căn cứ: {violation.legal_basis}</Text> : null}
       <FieldLabel>LOẠI CÔNG TRÌNH</FieldLabel>
       <Chips options={workTypeOptions(catalog)} value={workType} onChange={setWorkType} />
@@ -579,12 +511,13 @@ function DecideForm({ caseData, catalog, submit, busy }: FormProps) {
       {!permitTrack ? (
         <>
           <FieldLabel>HẠN KHẮC PHỤC *</FieldLabel>
-          <DateField value={deadline} onChange={setDeadline} quick={[15, 30, 60, 90]} />
+          <DateField value={deadline} onChange={setDeadline} quick={[...new Set([catalog?.deadlines.demolish_days ?? 15, 30, 60])]} />
         </>
       ) : null}
 
+      <PhotoPicker label="ẢNH QUYẾT ĐỊNH ĐÃ KÝ (KHÔNG BẮT BUỘC)" photos={photos} onChange={setPhotos} max={4} />
       {catalog?.legal_note ? <Text style={styles.legalNote}>{catalog.legal_note}</Text> : null}
-      <SubmitButton busy={busy} label="Ban hành quyết định" onPress={onSubmit} testID="action-decide-submit" />
+      <SubmitButton busy={busy} label={again ? "Ban hành quyết định mới" : "Ban hành quyết định"} onPress={onSubmit} testID="action-decide-submit" />
     </View>
   );
 }
@@ -600,7 +533,7 @@ function ReportContinuingForm({ caseData, submit, busy }: FormProps) {
     <View>
       <InfoBox tone="warn">
         {afterDecision
-          ? "Sau khi đã có quyết định: ghi nhận tái phạm theo khoản 12 Điều 25."
+          ? "Sau khi đã có quyết định: ghi nhận theo khoản 12 Điều 25, Admin sẽ lập quyết định mới ngay trong hồ sơ này."
           : "Trước khi ra quyết định: hồ sơ chuyển sang hành vi tiếp tục thi công sau biên bản (khoản 11 Điều 25)."}
       </InfoBox>
       <FieldLabel>MÔ TẢ HIỆN TRẠNG *</FieldLabel>
@@ -622,16 +555,16 @@ function ReportContinuingForm({ caseData, submit, busy }: FormProps) {
 // ---------------------------------------------------------------------------
 // Violator (or admin on behalf): nộp giấy phép
 // ---------------------------------------------------------------------------
-function SubmitPermitForm({ caseData, submit, busy }: FormProps) {
+function SubmitPermitForm({ caseData, catalog, submit, busy }: FormProps) {
   const [permitNo, setPermitNo] = useState("");
   return (
     <View>
       {caseData.permit_track?.deadline ? (
-        <InfoBox>Hạn được cấp/điều chỉnh giấy phép: {caseData.permit_track.deadline}</InfoBox>
+        <InfoBox>Hạn được cấp/điều chỉnh giấy phép: {formatDate(caseData.permit_track.deadline)}</InfoBox>
       ) : null}
       <FieldLabel>SỐ GIẤY PHÉP XÂY DỰNG *</FieldLabel>
       <Input value={permitNo} onChangeText={setPermitNo} placeholder="VD: 123/GPXD" />
-      <Text style={styles.hint}>Sau khi nộp, Cán bộ Xử lý sẽ kiểm tra hiện trạng trong 5 ngày.</Text>
+      <Text style={styles.hint}>Sau khi nộp, Cán bộ khu vực sẽ kiểm tra hiện trạng trong {catalog?.permit_days.check ?? 5} ngày.</Text>
       <SubmitButton
         busy={busy}
         label="Nộp giấy phép"
@@ -652,7 +585,7 @@ function PermitExpiredForm({ caseData, catalog, submit, busy }: FormProps) {
   return (
     <View>
       <InfoBox tone="danger">
-        Hạn cấp phép {caseData.permit_track?.deadline || ""} đã hết hoặc không được cấp phép. Người vi phạm sẽ bị buộc tự phá dỡ
+        Hạn cấp phép {formatDate(caseData.permit_track?.deadline)} đã hết hoặc không được cấp phép. Người vi phạm sẽ bị buộc tự phá dỡ
         trong {days} ngày.
       </InfoBox>
       <SubmitButton
@@ -685,7 +618,7 @@ function ReportRemediationForm({ caseData, submit, busy }: FormProps) {
         onChange={setFinePaid}
       />
       {finePaid ? (
-        <PhotoPicker label="ẢNH BIÊN LAI NỘP PHẠT" photos={receipt} onChange={setReceipt} max={1} otherChars={totalPhotoChars(photos)} />
+        <PhotoPicker label="ẢNH BIÊN LAI NỘP PHẠT *" photos={receipt} onChange={setReceipt} max={1} otherChars={totalPhotoChars(photos)} />
       ) : null}
       <PhotoPicker
         label="ẢNH HIỆN TRẠNG SAU KHẮC PHỤC * (1–5)"
@@ -700,6 +633,7 @@ function ReportRemediationForm({ caseData, submit, busy }: FormProps) {
         busy={busy}
         label="Gửi báo cáo khắc phục"
         onPress={() => {
+          if (finePaid && !receipt.length) return notify("Thiếu ảnh", "Đã nộp phạt thì phải kèm ảnh biên lai.");
           if (!photos.length) return notify("Thiếu ảnh", "Cần ít nhất 1 ảnh hiện trạng sau khắc phục.");
           submit({
             fine_paid: finePaid,
@@ -716,12 +650,12 @@ function ReportRemediationForm({ caseData, submit, busy }: FormProps) {
 // ---------------------------------------------------------------------------
 // Admin: yêu cầu hậu kiểm
 // ---------------------------------------------------------------------------
-function RequestReinspectionForm({ caseData, officers, submit, busy }: FormProps) {
+function RequestReinspectionForm({ caseData, catalog, officers, submit, busy }: FormProps) {
   const [officerId, setOfficerId] = useState<string | null>(caseData.assignment?.officer_id || null);
-  const [due, setDue] = useState(isoInDays(5));
+  const [due, setDue] = useState(isoInDays(catalog?.deadlines.reinspection_days ?? 3));
   const [note, setNote] = useState("");
   useEffect(() => {
-    if (!officerId && officers.length) setOfficerId(officers[0].id);
+    if (!officerId && officers?.length) setOfficerId(officers[0].id);
   }, [officers, officerId]);
   return (
     <View>
@@ -770,6 +704,9 @@ function ReinspectForm({ caseData, submit, busy }: FormProps) {
         value={result}
         onChange={setResult}
       />
+      {!permitCheck && result === "fail" ? (
+        <InfoBox tone="danger">Không đạt: hồ sơ chuyển sang đề xuất cưỡng chế và báo cho Admin.</InfoBox>
+      ) : null}
       <PhotoPicker label="ẢNH HIỆN TRẠNG * (1–6)" photos={photos} onChange={setPhotos} max={6} />
       <FieldLabel>GHI CHÚ</FieldLabel>
       <Input value={note} onChangeText={setNote} multiline />
@@ -777,6 +714,7 @@ function ReinspectForm({ caseData, submit, busy }: FormProps) {
         busy={busy}
         tone={result === "pass" ? "success" : "danger"}
         label="Gửi kết quả"
+        testID="action-reinspect-submit"
         onPress={() => {
           if (!photos.length) return notify("Thiếu ảnh", "Cần ít nhất 1 ảnh hiện trạng.");
           submit({ result, photos, note: note.trim() || undefined });
@@ -794,7 +732,7 @@ function CloseForm({ submit, busy }: FormProps) {
   return (
     <View>
       <FieldLabel>GHI CHÚ ĐÓNG HỒ SƠ</FieldLabel>
-      <Input value={note} onChangeText={setNote} multiline placeholder="Đã khắc phục, đóng hồ sơ lưu trữ" />
+      <Input value={note} onChangeText={setNote} multiline placeholder="Đã thi hành xong" />
       <SubmitButton
         busy={busy}
         tone="success"
@@ -821,7 +759,18 @@ const FORMS: Record<string, (p: FormProps) => ReactNode> = {
   request_reinspection: RequestReinspectionForm,
   reinspect: ReinspectForm,
   close: CloseForm,
+  no_violation: NoViolationForm,
+  commit: CommitForm,
+  recheck: RecheckForm,
+  remind_owner: RemindForm,
+  confirm_fine: ConfirmFineForm,
+  redecide: (p) => <DecideForm {...p} again />,
+  record_enforcement: EnforcementForm,
+  reassign: ReassignForm,
 };
+
+/** Việc chính theo thứ tự cán bộ hay dùng tại hiện trường. */
+const ORDER = ["recheck", "commit", "submit_record", "no_violation"];
 
 function actionLabel(action: string, caseData: any, role?: string) {
   if (action === "reinspect" && caseData.reinspection?.kind === "permit_check") return "Kiểm tra hiện trạng sau cấp phép";
@@ -845,11 +794,18 @@ export default function CaseActionPanel({
   role?: string;
   onUpdated: (updated: any) => void;
 }) {
-  const actions: string[] = (caseData?.available_actions || []).filter((a: string) => FORMS[a]);
+  const allowed: string[] = (caseData?.available_actions || []).filter((a: string) => FORMS[a]);
+  // Chưa thu phạt thì chưa đóng được hồ sơ: đưa việc xác nhận nộp phạt lên đầu
+  const fineFirst = caseData.status === "hau_kiem_dat" && allowed.includes("confirm_fine");
+  const main = allowed
+    .filter((a) => !SECONDARY_ACTIONS.includes(a))
+    .sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
+  const rest = SECONDARY_ACTIONS.filter((a) => allowed.includes(a));
+  const actions = fineFirst ? ["confirm_fine", ...main, ...rest.filter((a) => a !== "confirm_fine")] : [...main, ...rest];
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
-  const [officers, setOfficers] = useState<{ id: string; full_name: string }[]>([]);
+  const [officers, setOfficers] = useState<{ id: string; full_name: string }[] | null>(null);
 
   useEffect(() => {
     if (!actions.length) return;
@@ -858,13 +814,13 @@ export default function CaseActionPanel({
 
   useEffect(() => {
     if (role !== "admin") return;
-    if (!actions.some((a) => a === "assign" || a === "request_reinspection")) return;
-    api("/cases/officers").then(setOfficers).catch(() => {});
-  }, [role, actions.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!actions.some((a) => a === "assign" || a === "request_reinspection" || a === "reassign")) return;
+    api(`/cases/officers?case_id=${caseData.id}`).then(setOfficers).catch(() => setOfficers([]));
+  }, [role, caseData.id, actions.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (open && !actions.includes(open)) setOpen(null);
-    if (!open && actions.length === 1) setOpen(actions[0]);
+    if (!open && main.length === 1) setOpen(main[0]);
   }, [actions.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!actions.length) return null;
@@ -892,7 +848,7 @@ export default function CaseActionPanel({
 
   return (
     <View style={styles.panel}>
-      <Text style={styles.panelTitle}>VIỆC CẦN LÀM</Text>
+      <Text style={styles.panelTitle}>{main.length || fineFirst ? "VIỆC CẦN LÀM" : "VIỆC CÓ THỂ LÀM"}</Text>
       {actions.map((a) => {
         const isOpen = open === a;
         const Form = FORMS[a];
@@ -911,7 +867,11 @@ export default function CaseActionPanel({
             </TouchableOpacity>
             {isOpen ? (
               <View style={styles.actionBody}>
-                <Form caseData={caseData} catalog={catalog} officers={officers} submit={submitFor(a)} busy={busy} />
+                {catalog ? (
+                  <Form caseData={caseData} catalog={catalog} officers={officers} submit={submitFor(a)} busy={busy} />
+                ) : (
+                  <ActivityIndicator color={colors.primary} />
+                )}
               </View>
             ) : null}
           </View>
@@ -921,98 +881,3 @@ export default function CaseActionPanel({
   );
 }
 
-const styles = StyleSheet.create({
-  label: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.textMuted,
-    letterSpacing: 1,
-    marginTop: spacing.md,
-    marginBottom: 6,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: "#fff",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: colors.text,
-    borderRadius: 8,
-  },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: "#fff",
-    maxWidth: "100%",
-  },
-  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: 12, fontWeight: "600", color: colors.text },
-  chipSm: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: "#fff",
-  },
-  chipSmText: { fontSize: 11, fontWeight: "600", color: colors.textMuted },
-  switchRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginTop: spacing.md,
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: "#fff",
-  },
-  switchLabel: { fontSize: 13, fontWeight: "700", color: colors.text },
-  switchHint: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
-  submit: { marginTop: spacing.md, paddingVertical: 13, alignItems: "center", borderRadius: 8 },
-  submitText: { color: "#fff", fontWeight: "800", fontSize: 14 },
-  infoBox: {
-    flexDirection: "row",
-    gap: 6,
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    marginTop: 6,
-    alignItems: "flex-start",
-  },
-  infoText: { flex: 1, fontSize: 12, lineHeight: 17 },
-  hint: { fontSize: 11, color: colors.textMuted, marginTop: 4 },
-  paragraph: { fontSize: 13, color: colors.text, lineHeight: 19, marginTop: 6 },
-  legalNote: { fontSize: 11, color: colors.textMuted, fontStyle: "italic", marginTop: spacing.md, lineHeight: 16 },
-  ctxCard: { backgroundColor: "#F8FAFC", borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 10 },
-  ctxTitle: { fontSize: 12, fontWeight: "800", color: colors.text, marginTop: 6 },
-  ctxText: { fontSize: 12, color: colors.text, marginTop: 2, lineHeight: 17 },
-  ctxMuted: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
-  panel: { marginTop: spacing.lg },
-  panelTitle: { fontSize: 11, fontWeight: "800", color: colors.textMuted, letterSpacing: 1.1, marginBottom: 8 },
-  actionCard: {
-    backgroundColor: "#fff",
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    marginBottom: 8,
-    overflow: "hidden",
-  },
-  actionCardOpen: { borderColor: colors.primary },
-  actionHead: { flexDirection: "row", alignItems: "center", padding: 12, gap: 10 },
-  actionIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: "#DBEAFE",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  actionTitle: { flex: 1, fontSize: 14, fontWeight: "700", color: colors.text },
-  actionBody: { paddingHorizontal: 12, paddingBottom: 14, borderTopWidth: 1, borderTopColor: colors.border },
-});

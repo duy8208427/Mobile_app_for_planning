@@ -14,7 +14,47 @@ export interface User {
   full_name: string;
   role: UserRole;
   phone?: string | null;
+  wards?: string[];
+  locked?: boolean;
   created_at: string;
+}
+
+export interface Ward {
+  code: string;
+  name: string;
+}
+
+export interface UserAuditEntry {
+  id: string;
+  action: string;
+  target_name: string;
+  target_email?: string | null;
+  changes: { field: string; old: unknown; new: unknown }[];
+  by_name: string;
+  at: string;
+}
+
+export interface DeadlineField {
+  key: string;
+  label: string;
+  value: number;
+  default: number;
+  max: number;
+  unit: string;
+  legal?: string;
+}
+
+export interface DeadlineSettings {
+  fields: DeadlineField[];
+  updated_at?: string | null;
+  updated_by?: string | null;
+}
+
+export interface DeadlineHistory {
+  id: string;
+  changes: { key: string; label: string; old: number; new: number }[];
+  by_name: string;
+  at: string;
 }
 
 export interface TokenResponse {
@@ -38,6 +78,7 @@ export interface AdminUserCreate {
   full_name: string;
   phone?: string | null;
   role: UserRole;
+  wards?: string[];
 }
 
 export interface AdminUserUpdate {
@@ -46,6 +87,8 @@ export interface AdminUserUpdate {
   full_name?: string;
   phone?: string | null;
   role?: UserRole;
+  wards?: string[];
+  locked?: boolean;
 }
 
 export interface Report {
@@ -141,7 +184,7 @@ export interface ViolationStats {
 export type WorkType = "a" | "b" | "c" | "d";
 export type SubjectType = "ca_nhan" | "to_chuc";
 export type ConstructionState = "dang_thi_cong" | "da_hoan_thanh";
-export type CaseSource = "citizen_report" | "ai_violation" | string;
+export type CaseSource = "citizen_report" | "hamlet_report" | "ai_violation" | "aerial" | string;
 
 export type CaseStatus =
   | "tiep_nhan"
@@ -149,11 +192,13 @@ export type CaseStatus =
   | "khong_vi_pham"
   | "da_giao_viec"
   | "dang_kiem_tra"
+  | "dang_cam_ket"
   | "cho_quyet_dinh"
   | "cho_cap_phep"
   | "cho_khac_phuc"
   | "da_bao_cao_khac_phuc"
   | "cho_hau_kiem"
+  | "de_xuat_cuong_che"
   | "hau_kiem_dat"
   | "da_dong";
 
@@ -170,6 +215,14 @@ export type CaseAction =
   | "report_remediation"
   | "request_reinspection"
   | "reinspect"
+  | "no_violation"
+  | "commit"
+  | "recheck"
+  | "remind_owner"
+  | "redecide"
+  | "confirm_fine"
+  | "record_enforcement"
+  | "reassign"
   | "close";
 
 export interface FineRange {
@@ -211,6 +264,10 @@ export interface ViolationCatalog {
   ai_rule_suggestion: Record<string, string>;
   authority_limit: Record<SubjectType, number>;
   permit_days: { house: number; project: number; check: number; demolish: number };
+  deadlines: Record<string, number>;
+  remind_methods: Record<string, string>;
+  close_reasons: Record<string, string>;
+  file_kinds: Record<string, string>;
   legal_note: string;
 }
 
@@ -240,6 +297,7 @@ export interface CaseInspection extends ActorStamp {
   description?: string | null;
   area_m2?: number | null;
   photos?: string[];
+  record_photos?: string[];
   stop_order?: boolean | null;
   submitted_at?: string | null;
 }
@@ -265,6 +323,69 @@ export interface CaseDecision extends ActorStamp {
   exceeds_commune_authority?: boolean | null;
   issued_date?: string | null;
   remedy_deadline?: string | null;
+  photos?: string[];
+}
+
+export interface CaseCommitment extends ActorStamp {
+  no: number;
+  due_date: string;
+  content: string;
+  photos?: string[];
+  result?: "done" | "not_done" | null;
+  check_photos?: string[];
+  check_note?: string | null;
+  checked_at?: string | null;
+  checked_by?: string | null;
+}
+
+export interface CaseReminder extends ActorStamp {
+  method: string;
+  note?: string | null;
+}
+
+export interface CaseFinePayment extends ActorStamp {
+  decision_no: string;
+  amount?: number | null;
+  receipt_photo?: string | null;
+  note?: string | null;
+}
+
+export interface CaseAerialPhoto {
+  id: string;
+  image: string;
+  note?: string | null;
+  sample?: boolean;
+  taken_on?: string | null;
+  by_name?: string | null;
+  at?: string | null;
+}
+
+export interface CaseFile {
+  id: string;
+  url: string;
+  name: string;
+  kind: string;
+  by_name?: string | null;
+  at?: string | null;
+}
+
+/** Chấm đỏ trên bản đồ: một hồ sơ đang mở. */
+export interface CasePoint {
+  id: string;
+  code: string;
+  title: string;
+  address?: string | null;
+  source: CaseSource;
+  latitude: number;
+  longitude: number;
+  status: string;
+  status_label: string;
+  created_at: string;
+  photos: string[];
+  aerial_photos?: CaseAerialPhoto[];
+  ward_name?: string | null;
+  overdue?: boolean;
+  simulated?: boolean;
 }
 
 export interface CasePermitTrack {
@@ -320,6 +441,12 @@ export interface CaseSummary {
   deadline?: string | null;
   overdue?: boolean;
   assignment?: CaseAssignment | null;
+  ward_code?: string | null;
+  ward_name?: string | null;
+  simulated?: boolean;
+  commitment_count?: number;
+  reminder_count?: number;
+  unpaid_decisions?: { decision_no: string; fine_amount?: number | null }[];
   updated_at?: string;
   created_at: string;
   available_actions: CaseAction[];
@@ -347,6 +474,24 @@ export interface CaseDetail extends CaseSummary {
   permit_track?: CasePermitTrack | null;
   remediation?: CaseRemediation | null;
   reinspection?: CaseReinspection | null;
+  gps_accuracy?: number | null;
+  commitments?: CaseCommitment[];
+  commitment_max?: number | null;
+  reminders?: CaseReminder[];
+  remind_max?: number | null;
+  fine_payments?: CaseFinePayment[];
+  previous_decisions?: CaseDecision[];
+  enforcement?: {
+    reason?: string | null;
+    proposed_at?: string | null;
+    done_at?: string | null;
+    result?: string | null;
+    decision_no?: string | null;
+    photos?: string[];
+    by_name?: string | null;
+  } | null;
+  aerial_photos?: CaseAerialPhoto[];
+  files?: CaseFile[];
   repeat?: { clause?: string | null; note?: string | null } | null;
   closed?: ({ reason?: string | null } & ActorStamp) | null;
   timeline?: CaseTimelineEntry[];
@@ -365,6 +510,7 @@ export interface CaseOfficer {
   id: string;
   full_name: string;
   phone?: string | null;
+  wards?: string[];
 }
 
 export interface PrecheckContext {

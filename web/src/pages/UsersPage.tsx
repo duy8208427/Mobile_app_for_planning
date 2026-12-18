@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api } from "../api/client";
-import type { AdminUserCreate, AdminUserUpdate, User, UserRole } from "../api/types";
+import { api, fetchWards } from "../api/client";
+import { formatDateTime } from "../lib/caseUtils";
+import type { AdminUserCreate, AdminUserUpdate, User, UserAuditEntry, UserRole, Ward } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 
 const ROLE_LABELS: Record<UserRole, string> = {
   citizen: "Người dân",
-  manager: "Cán bộ Xử lý",
-  admin: "Cán bộ Quản lý",
+  manager: "Cán bộ khu vực",
+  admin: "Admin",
 };
 
 const emptyForm = {
@@ -15,6 +16,16 @@ const emptyForm = {
   phone: "",
   role: "citizen" as UserRole,
   password: "",
+  wards: [] as string[],
+};
+
+const AUDIT_LABEL: Record<string, string> = {
+  create: "Tạo tài khoản",
+  update: "Sửa tài khoản",
+  lock: "Khóa tài khoản",
+  unlock: "Mở khóa tài khoản",
+  delete: "Xóa tài khoản",
+  rename_ward: "Đặt tên xã/phường",
 };
 
 export function UsersPage() {
@@ -26,6 +37,14 @@ export function UsersPage() {
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [wards, setWards] = useState<Ward[]>([]);
+  const [audit, setAudit] = useState<UserAuditEntry[] | null>(null);
+
+  useEffect(() => {
+    fetchWards()
+      .then(setWards)
+      .catch(() => undefined);
+  }, []);
 
   const load = useCallback(() => {
     const q = filter ? `?role=${filter}` : "";
@@ -42,7 +61,17 @@ export function UsersPage() {
     load();
   }, [load]);
 
+  const openAudit = () => {
+    setCreating(false);
+    setSelected(null);
+    setError("");
+    api<UserAuditEntry[]>("/admin/users/audit")
+      .then(setAudit)
+      .catch((e) => setError(e instanceof Error ? e.message : "Lỗi tải nhật ký"));
+  };
+
   const startCreate = () => {
+    setAudit(null);
     setCreating(true);
     setSelected(null);
     setForm(emptyForm);
@@ -50,6 +79,7 @@ export function UsersPage() {
   };
 
   const openUser = (u: User) => {
+    setAudit(null);
     setCreating(false);
     setSelected(u);
     setForm({
@@ -58,6 +88,7 @@ export function UsersPage() {
       phone: u.phone || "",
       role: u.role,
       password: "",
+      wards: u.wards || [],
     });
     setError("");
   };
@@ -74,6 +105,7 @@ export function UsersPage() {
           phone: form.phone.trim() || null,
           role: form.role,
           password: form.password,
+          wards: form.role === "manager" ? form.wards : [],
         };
         const created = await api<User>("/admin/users", { method: "POST", body });
         setCreating(false);
@@ -84,6 +116,7 @@ export function UsersPage() {
           email: form.email.trim(),
           phone: form.phone.trim() || null,
           role: form.role,
+          ...(form.role === "manager" ? { wards: form.wards } : {}),
         };
         if (form.password.trim()) {
           body.password = form.password;
@@ -97,6 +130,22 @@ export function UsersPage() {
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Lỗi lưu người dùng");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onLock = async () => {
+    if (!selected) return;
+    const locked = !selected.locked;
+    if (locked && !window.confirm(`Khóa tài khoản ${selected.email}? Người này sẽ bị đăng xuất ngay.`)) return;
+    setSaving(true);
+    setError("");
+    try {
+      openUser(await api<User>(`/admin/users/${selected.id}`, { method: "PUT", body: { locked } }));
+      load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Lỗi khóa tài khoản");
     } finally {
       setSaving(false);
     }
@@ -128,22 +177,27 @@ export function UsersPage() {
       <header className="shrink-0 border-b border-border-subtle bg-surface-white px-6 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-xl font-bold">Người dùng</h1>
-          <button
-            type="button"
-            onClick={startCreate}
-            className="bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover"
-            data-testid="user-create-button"
-          >
-            Thêm người dùng
-          </button>
+          <div className="flex gap-3">
+            <button type="button" onClick={openAudit} className="border border-border-strong px-4 py-2 text-sm">
+              Nhật ký tài khoản
+            </button>
+            <button
+              type="button"
+              onClick={startCreate}
+              className="bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover"
+              data-testid="user-create-button"
+            >
+              Thêm người dùng
+            </button>
+          </div>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {(
             [
               ["", "Tất cả"],
               ["citizen", "Người dân"],
-              ["manager", "Cán bộ Xử lý"],
-              ["admin", "Cán bộ Quản lý"],
+              ["manager", "Cán bộ khu vực"],
+              ["admin", "Admin"],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -177,6 +231,10 @@ export function UsersPage() {
                 <span className="mt-1 inline-block text-xs font-medium uppercase text-primary">
                   {ROLE_LABELS[u.role]}
                 </span>
+                {u.locked && <span className="ml-2 text-xs font-semibold text-accent-alert">Đã khóa</span>}
+                {u.role === "manager" && !u.wards?.length && (
+                  <span className="ml-2 text-xs text-accent-warning">Chưa phân khu vực</span>
+                )}
               </button>
             </li>
           ))}
@@ -187,7 +245,31 @@ export function UsersPage() {
           )}
         </ul>
         <div className="flex flex-1 flex-col overflow-y-auto p-6">
-          {!showForm ? (
+          {audit ? (
+            <div>
+              <h2 className="text-lg font-semibold">Nhật ký tài khoản</h2>
+              {audit.length === 0 && <p className="mt-4 text-text-muted">Chưa có thay đổi nào.</p>}
+              <ul className="mt-4 space-y-4 text-sm">
+                {audit.map((a) => (
+                  <li key={a.id} className="border-l-2 border-primary pl-3">
+                    <p className="text-xs text-text-muted">
+                      {formatDateTime(a.at)} · {a.by_name}
+                    </p>
+                    <p className="font-medium">
+                      {AUDIT_LABEL[a.action] || a.action}: {a.target_name}
+                      {a.target_email ? ` (${a.target_email})` : ""}
+                    </p>
+                    {a.changes.map((c, i) => (
+                      <p key={i}>
+                        {c.field}: {c.old ? `${String(c.old)} → ` : ""}
+                        {String(c.new ?? "trống")}
+                      </p>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : !showForm ? (
             <p className="text-text-muted">
               {error && users.length === 0
                 ? error
@@ -242,10 +324,38 @@ export function UsersPage() {
                   data-testid="user-role"
                 >
                   <option value="citizen">Người dân</option>
-                  <option value="manager">Cán bộ Xử lý</option>
-                  <option value="admin">Cán bộ Quản lý</option>
+                  <option value="manager">Cán bộ khu vực</option>
+                  <option value="admin">Admin</option>
                 </select>
               </label>
+              {form.role === "manager" && (
+                <fieldset className="mt-4 border border-border-subtle p-3 text-sm">
+                  <legend className="px-1 font-medium">Xã/phường phụ trách</legend>
+                  {wards.length === 0 && <p className="text-text-muted">Chưa có danh sách xã/phường.</p>}
+                  <div className="grid max-h-56 gap-2 overflow-y-auto sm:grid-cols-2">
+                    {wards.map((w) => (
+                      <label key={w.code} className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={form.wards.includes(w.code)}
+                          onChange={(e) =>
+                            setForm((f) => ({
+                              ...f,
+                              wards: e.target.checked ? [...f.wards, w.code] : f.wards.filter((x) => x !== w.code),
+                            }))
+                          }
+                        />
+                        {w.name ? `${w.name} (${w.code})` : `Mã ${w.code}`}
+                      </label>
+                    ))}
+                  </div>
+                  {form.wards.length === 0 && (
+                    <p className="mt-2 text-xs text-accent-warning">
+                      Chưa chọn khu vực: cán bộ này chưa nhận được hồ sơ nào.
+                    </p>
+                  )}
+                </fieldset>
+              )}
               <label className="mt-4 block text-sm font-medium">
                 Mật khẩu{creating ? "" : " (để trống nếu giữ nguyên)"}
                 <input
@@ -267,6 +377,17 @@ export function UsersPage() {
                 >
                   {saving ? "Đang lưu…" : creating ? "Tạo" : "Cập nhật"}
                 </button>
+                {!creating && selected && !editingSelf && (
+                  <button
+                    type="button"
+                    onClick={onLock}
+                    disabled={saving}
+                    className="border border-border-strong px-6 py-2 text-sm font-semibold disabled:opacity-60"
+                    data-testid="user-lock-button"
+                  >
+                    {selected.locked ? "Mở khóa" : "Khóa"}
+                  </button>
+                )}
                 {!creating && selected && !editingSelf && (
                   <button
                     type="button"

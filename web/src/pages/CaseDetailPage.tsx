@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { fetchCase, fetchCatalog } from "../api/client";
 import type { CaseDetail, ViolationCatalog } from "../api/types";
 import { CaseActionPanel } from "../components/CaseActions";
+import { AerialSection, FilesSection } from "../components/CaseEvidence";
 import { InfoGrid, Notice, PhotoGrid, Section } from "../components/CaseUi";
 import {
   AI_RULE_LABEL,
@@ -22,7 +23,7 @@ const PERMIT_STATUS: Record<string, string> = {
 };
 
 const REINSPECTION_KIND: Record<string, string> = {
-  permit_check: "Kiểm tra sau cấp phép (5 ngày)",
+  permit_check: "Kiểm tra sau cấp phép",
   post_remediation: "Hậu kiểm sau khắc phục",
 };
 
@@ -125,12 +126,15 @@ export function CaseDetailPage() {
           <p className="font-mono text-sm font-semibold text-primary">{c.code}</p>
           <h1 className="text-2xl font-bold">{c.title}</h1>
           <p className="mt-1 text-sm text-text-muted">
-            Nguồn: {SOURCE_LABEL[c.source] || c.source} · Tạo lúc {formatDateTime(c.created_at)}
+            {c.simulated && <span className="mr-2 bg-orange-100 px-1.5 text-xs font-medium">Giả lập</span>}
+            Nguồn: {SOURCE_LABEL[c.source] || c.source}
+            {c.ward_name ? ` · ${c.ward_name}` : ""} · Tạo lúc {formatDateTime(c.created_at)}
           </p>
         </div>
         <div className="text-right">
           <span className="inline-block border border-border-strong px-3 py-1 text-sm font-semibold">
             {c.status_label}
+            {c.status === "dang_cam_ket" && ` (lần ${c.commitment_count})`}
           </span>
           {c.deadline && (
             <p className={`mt-1 text-xs ${c.overdue ? "font-semibold text-accent-alert" : "text-text-muted"}`}>
@@ -164,13 +168,23 @@ export function CaseDetailPage() {
                 [
                   "Toạ độ",
                   c.latitude != null && c.longitude != null
-                    ? `${c.latitude.toFixed(5)}, ${c.longitude.toFixed(5)}`
+                    ? (
+                        <span>
+                          {c.latitude.toFixed(5)}, {c.longitude.toFixed(5)}
+                          {c.gps_accuracy != null ? ` (GPS ±${Math.round(c.gps_accuracy)} m)` : ""}{" "}
+                          <Link to={`/admin/map?case=${c.id}`} className="text-primary underline">
+                            Xem trên bản đồ
+                          </Link>
+                        </span>
+                      )
                     : null,
                 ],
               ]}
             />
-            <PhotoGrid photos={c.photos} label="Ảnh phản ánh" />
+            <PhotoGrid photos={c.photos} label="Ảnh người dân gửi" />
           </Section>
+
+          <AerialSection c={c} onUpdated={setCase} />
 
           {c.precheck && (
             <Section title="Tiền kiểm">
@@ -196,7 +210,7 @@ export function CaseDetailPage() {
             <Section title="Phiếu giao việc">
               <InfoGrid
                 rows={[
-                  ["Cán bộ Xử lý", c.assignment.officer_name],
+                  ["Cán bộ khu vực", c.assignment.officer_name],
                   ["Hạn kiểm tra", formatDate(c.assignment.due_date)],
                   ["Chỉ đạo", c.assignment.instructions],
                 ]}
@@ -205,8 +219,48 @@ export function CaseDetailPage() {
             </Section>
           )}
 
+          {(c.commitments || []).length > 0 && (
+            <Section title={`Cam kết tự tháo dỡ (${c.commitments!.length}/${c.commitment_max ?? "—"} lần)`}>
+              <div className="space-y-4">
+                {c.commitments!.map((k) => (
+                  <div key={k.no} className="border-l-2 border-primary pl-3">
+                    <p className="font-semibold">Lần {k.no}</p>
+                    <InfoGrid
+                      rows={[
+                        ["Nội dung", k.content],
+                        ["Hẹn tháo dỡ", formatDate(k.due_date)],
+                        [
+                          "Kiểm tra lại",
+                          k.result === "done" ? (
+                            <span className="font-semibold text-accent-success">Đã tháo dỡ</span>
+                          ) : k.result === "not_done" ? (
+                            <span className="font-semibold text-accent-alert">Chưa tháo dỡ</span>
+                          ) : (
+                            "Chưa kiểm tra"
+                          ),
+                        ],
+                        ["Ghi chú", k.check_note],
+                      ]}
+                    />
+                    <PhotoGrid photos={k.photos} label="Biên bản cam kết" />
+                    <PhotoGrid photos={k.check_photos} label="Ảnh kiểm tra lại" />
+                    {byLine(k.by_name, k.by_role, k.at)}
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          {ins && !ins.record_no && ins.submitted_at && (
+            <Section title="Kiểm tra thực địa">
+              <InfoGrid rows={[["Kết quả", ins.description]]} />
+              <PhotoGrid photos={ins.photos} label="Ảnh hiện trạng" />
+              {byLine(ins.by_name, null, ins.submitted_at)}
+            </Section>
+          )}
+
           {ins?.record_no && (
-            <Section title="Biên bản hiện trường">
+            <Section title="Biên bản vi phạm hành chính">
               <InfoGrid
                 rows={[
                   ["Số biên bản", ins.record_no],
@@ -243,6 +297,7 @@ export function CaseDetailPage() {
                   />
                 </div>
               )}
+              <PhotoGrid photos={ins.record_photos} label="Ảnh biên bản" />
               <PhotoGrid photos={ins.photos} label="Ảnh bằng chứng" />
               {byLine(ins.by_name, ins.by_role, ins.at)}
             </Section>
@@ -256,6 +311,22 @@ export function CaseDetailPage() {
                   : "Tiếp tục vi phạm sau khi đã lập biên bản, trước khi ra quyết định (khoản 11 Điều 25)."}
               </Notice>
               {c.repeat.note && <p className="mt-2 whitespace-pre-wrap">{c.repeat.note}</p>}
+            </Section>
+          )}
+
+          {(c.previous_decisions || []).length > 0 && (
+            <Section title="Quyết định trước đó">
+              {c.previous_decisions!.map((d) => (
+                <InfoGrid
+                  key={d.decision_no}
+                  rows={[
+                    ["Số quyết định", d.decision_no],
+                    ["Ngày ban hành", formatDate(d.issued_date)],
+                    ["Hành vi", vName(d.violation_code)],
+                    ["Mức phạt", formatVnd(d.fine_amount)],
+                  ]}
+                />
+              ))}
             </Section>
           )}
 
@@ -293,6 +364,7 @@ export function CaseDetailPage() {
                   <Notice tone="alert">Mức phạt vượt thẩm quyền Chủ tịch UBND cấp xã.</Notice>
                 </div>
               )}
+              <PhotoGrid photos={dec.photos} label="Ảnh quyết định" />
               {byLine(dec.by_name, dec.by_role, dec.at)}
             </Section>
           )}
@@ -321,11 +393,11 @@ export function CaseDetailPage() {
               <InfoGrid
                 rows={[
                   [
-                    "Nộp phạt",
+                    "Người vi phạm báo",
                     rem.fine_paid ? (
-                      <span className="text-accent-success">Đã nộp</span>
+                      <span>Đã nộp phạt</span>
                     ) : (
-                      <span className="text-accent-alert">Chưa nộp</span>
+                      <span className="text-accent-alert">Chưa nộp phạt</span>
                     ),
                   ],
                   ["Ghi chú", rem.notes],
@@ -361,6 +433,57 @@ export function CaseDetailPage() {
               <PhotoGrid photos={re.photos} label="Ảnh hậu kiểm" />
             </Section>
           )}
+
+          {(c.fine_payments || []).length > 0 && (
+            <Section title="Đã thu tiền phạt">
+              {c.fine_payments!.map((p) => (
+                <div key={p.decision_no} className="mb-3 last:mb-0">
+                  <InfoGrid
+                    rows={[
+                      ["Quyết định", p.decision_no],
+                      ["Số tiền", formatVnd(p.amount)],
+                      ["Ghi chú", p.note],
+                    ]}
+                  />
+                  <PhotoGrid photos={[p.receipt_photo]} label="Biên lai" />
+                  {byLine(p.by_name, p.by_role, p.at)}
+                </div>
+              ))}
+            </Section>
+          )}
+
+          {(c.reminders || []).length > 0 && (
+            <Section title={`Đã nhắc chủ nhà (${c.reminders!.length} lần)`}>
+              <ol className="space-y-2">
+                {c.reminders!.map((r, i) => (
+                  <li key={i}>
+                    Lần {i + 1}: {catalog.remind_methods[r.method] || r.method}
+                    {r.note ? ` — ${r.note}` : ""}
+                    <span className="block text-xs text-text-muted">
+                      {r.by_name} · {formatDateTime(r.at)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </Section>
+          )}
+
+          {c.enforcement && (
+            <Section title="Cưỡng chế">
+              <InfoGrid
+                rows={[
+                  ["Lý do đề xuất", c.enforcement.reason],
+                  ["Đề xuất lúc", formatDateTime(c.enforcement.proposed_at)],
+                  ["Số quyết định", c.enforcement.decision_no],
+                  ["Kết quả", c.enforcement.result],
+                  ["Thi hành lúc", c.enforcement.done_at ? formatDateTime(c.enforcement.done_at) : null],
+                ]}
+              />
+              <PhotoGrid photos={c.enforcement.photos} label="Ảnh, biên bản thi hành" />
+            </Section>
+          )}
+
+          <FilesSection c={c} catalog={catalog} onUpdated={setCase} />
 
           {c.closed && (
             <Section title="Đóng hồ sơ">

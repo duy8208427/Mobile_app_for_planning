@@ -6,34 +6,56 @@ Code: `backend/case_flow.py` (máy trạng thái, danh mục vi phạm, khung ph
 
 ## Vai trò
 
-| Vai trò trong nghiệp vụ | Mã trong hệ thống | Làm ở đâu |
-| --- | --- | --- |
-| Người dân (người phản ánh / người vi phạm) | `citizen` | App |
-| Hệ thống AI | dữ liệu `violations` từ đợt bay flycam | Tự động |
-| Cán bộ Quản lý | `admin` | Web quản trị và app |
-| Cán bộ Xử lý | `manager` | App (tại hiện trường) |
+Hệ thống có đúng 3 vai trò.
+
+| Vai trò | Mã trong hệ thống | Quyền | Làm ở đâu |
+| --- | --- | --- | --- |
+| Admin | `admin` | Xem tất cả. Tiền kiểm, giao việc, ra quyết định, yêu cầu hậu kiểm, đóng hồ sơ. Duy nhất được tạo, sửa, khóa tài khoản, phân khu vực và sửa cấu hình thời hạn | Web quản trị và app |
+| Cán bộ khu vực | `manager` | Chỉ thấy hồ sơ được giao trong xã/phường mình phụ trách. Kiểm tra thực địa, chụp ảnh, lập cam kết, lập biên bản, hậu kiểm | App (tại hiện trường) |
+| Người dân | `citizen` | Gửi phản ánh, xem phản ánh của mình, gửi kết quả khắc phục. Ấp dùng tài khoản này và chọn nguồn "Ấp" | App |
 
 Người vi phạm được nhập trong biên bản. Nếu số điện thoại trùng với một tài khoản người dân, người đó nhận quyết định trên app và tự gửi báo cáo khắc phục. Nếu không, cán bộ nhập thay.
 
-## 16 bước
+Mã xã/phường lấy từ trường `MaPhuongXa` của dữ liệu thửa đất. Admin đặt tên ở **Cấu hình → Xã/phường**, rồi phân cho cán bộ ở **Người dùng**.
+
+## Đối chiếu 7 bước nghiệp vụ
+
+| Bước trên sơ đồ | Trong phần mềm |
+| --- | --- |
+| 1. Tiếp nhận nghi ngờ | Người dân, ấp báo trên app; cảnh báo AI và ảnh bay chụp. Bắt buộc có tọa độ GPS của điện thoại tại điểm báo |
+| 2. Lọc | Tiền kiểm. Không sai thì đóng với lý do "Nhận nhầm" hoặc "Không vi phạm" |
+| 3. Kiểm tra thực địa | Admin giao việc, cán bộ khu vực nhận việc và đến hiện trường |
+| 4. Biên bản thực tế, cam kết | "Lập cam kết tự tháo dỡ", có ảnh biên bản và hạn (mặc định 7 ngày) |
+| 5. Nhắc hạn, kiểm tra lại | Nhắc tự động mỗi ngày, nút "Đã nhắc chủ nhà", "Kiểm tra lại sau cam kết". Có đếm số lần cam kết và số lần nhắc |
+| 6. Biên bản vi phạm hành chính | "Lập biên bản vi phạm", bắt buộc có ảnh biên bản và ảnh hiện trường |
+| 7. Quyết định, nộp phạt, cưỡng chế | Quản lý cập nhật trạng thái và lưu tệp. Cơ quan có thẩm quyền ra quyết định và cưỡng chế bên ngoài phần mềm |
+
+Hộ dân chống đối hoặc xây tiếp thì cán bộ lập biên bản ngay (bước 6), không phải chờ hết hạn cam kết; chỉ cần ghi lý do.
+
+## 16 bước trong hồ sơ
 
 | Giai đoạn | Bước | Ai | Trạng thái hồ sơ sau bước |
 | --- | --- | --- | --- |
-| 1. Phát hiện và Tiền kiểm | 1. Gửi phản ánh vi phạm | Người dân | `tiep_nhan` |
-| | 2. Gửi cảnh báo điểm nghi ngờ ("Mở hồ sơ tiền kiểm" từ trang Nghi vấn) | AI → Cán bộ Quản lý | `tiep_nhan` |
-| | 3. Tiền kiểm online: thửa, quy hoạch, giấy phép, hồ sơ trùng thửa | Cán bộ Quản lý | `da_tien_kiem` |
-| | 4. Không vi phạm → đóng | Cán bộ Quản lý | `khong_vi_pham` (kết thúc) |
-| | 5. Lập phiếu giao việc (chọn cán bộ, hạn) | Cán bộ Quản lý | `da_giao_viec` |
-| 2. Kiểm tra thực địa và Lập biên bản | 6. Nhận việc, đến hiện trường | Cán bộ Xử lý | `dang_kiem_tra` |
-| | 7. Thu thập bằng chứng (ảnh) | Cán bộ Xử lý | `dang_kiem_tra` |
-| | 8. Lập biên bản, yêu cầu chấm dứt hành vi, gửi hồ sơ | Cán bộ Xử lý | `cho_quyet_dinh` |
-| 3. Ban hành quyết định và Xử lý | 9. Rà soát, áp dụng mức phạt (hoặc trả lại bổ sung) | Cán bộ Quản lý | `cho_quyet_dinh` / `dang_kiem_tra` |
-| | 10. Ban hành quyết định xử phạt, yêu cầu khắc phục | Cán bộ Quản lý | `cho_khac_phuc` hoặc `cho_cap_phep` |
-| | 11. Nộp phạt, thực hiện khắc phục | Người vi phạm | |
+| 1. Phát hiện và Tiền kiểm | 1. Gửi phản ánh vi phạm | Người dân, ấp | `tiep_nhan` |
+| | 2. Gửi cảnh báo điểm nghi ngờ ("Mở hồ sơ tiền kiểm" từ trang Nghi vấn) | AI → Admin | `tiep_nhan` |
+| | 3. Tiền kiểm online: thửa, quy hoạch, giấy phép, hồ sơ trùng thửa | Admin | `da_tien_kiem` |
+| | 4. Không vi phạm → đóng | Admin | `khong_vi_pham` (kết thúc) |
+| | 5. Lập phiếu giao việc (chọn cán bộ, hạn) | Admin | `da_giao_viec` |
+| 2. Kiểm tra thực địa và Lập biên bản | 6. Nhận việc, đến hiện trường | Cán bộ khu vực | `dang_kiem_tra` |
+| | 7. Thu thập bằng chứng; không vi phạm thì đóng | Cán bộ khu vực | `dang_kiem_tra` / `khong_vi_pham` |
+| | Lập cam kết tự tháo dỡ (tối đa 3 lần) | Cán bộ khu vực | `dang_cam_ket` |
+| | Kiểm tra lại: đã tháo dỡ thì đóng, chưa thì cam kết tiếp hoặc lập biên bản | Cán bộ khu vực | `da_dong` / `dang_kiem_tra` |
+| | 8. Lập biên bản, yêu cầu chấm dứt hành vi, gửi hồ sơ | Cán bộ khu vực | `cho_quyet_dinh` |
+| 3. Ban hành quyết định và Xử lý | 9. Rà soát, áp dụng mức phạt (hoặc trả lại bổ sung) | Admin | `cho_quyet_dinh` / `dang_kiem_tra` |
+| | 10. Ban hành quyết định xử phạt, yêu cầu khắc phục | Admin | `cho_khac_phuc` hoặc `cho_cap_phep` |
+| | 11. Nộp phạt, thực hiện khắc phục; cán bộ xác nhận đã thu kèm ảnh biên lai | Người vi phạm, Admin hoặc cán bộ | |
 | | 12. Báo cáo kết quả khắc phục | Người vi phạm (hoặc cán bộ nhập thay) | `da_bao_cao_khac_phuc` |
-| 4. Hậu kiểm và Đóng hồ sơ | 13. Yêu cầu xác minh hiện trạng | Cán bộ Quản lý | `cho_hau_kiem` |
-| | 14–15. Hậu kiểm thực địa, trả kết quả | Cán bộ Xử lý | `hau_kiem_dat`, hoặc `cho_khac_phuc` nếu không đạt |
-| | 16. Đóng hồ sơ lưu trữ | Cán bộ Quản lý | `da_dong` |
+| 4. Hậu kiểm và Đóng hồ sơ | 13. Yêu cầu xác minh hiện trạng | Admin | `cho_hau_kiem` |
+| | 14–15. Hậu kiểm thực địa, trả kết quả | Cán bộ khu vực | `hau_kiem_dat`, hoặc `de_xuat_cuong_che` nếu không đạt |
+| | Ghi kết quả cưỡng chế (kèm ảnh hoặc biên bản) | Admin | `hau_kiem_dat` |
+| | 16. Đóng hồ sơ lưu trữ (chỉ khi đã xác nhận thu đủ tiền phạt) | Admin | `da_dong` |
+
+**Đề xuất cưỡng chế** tự bật khi hậu kiểm không đạt, hoặc khi quá hạn khắc phục và cán bộ đã nhắc chủ nhà đủ số lần cấu hình (mặc định 3). Hệ thống báo cho Admin.
 
 **Nhánh Điều 85** áp dụng cho Case 1 và 2 khi công trình còn đang thi công. Sau quyết định, hồ sơ chuyển sang `cho_cap_phep`:
 - Người vi phạm có 35 ngày (nhà ở riêng lẻ) hoặc 120 ngày (công trình phải lập BCKTKT/BCNCKT) để được cấp hoặc điều chỉnh giấy phép.
@@ -42,7 +64,38 @@ Người vi phạm được nhập trong biên bản. Nếu số điện thoại
 
 **Case 5:** cán bộ bấm "Vẫn tiếp tục thi công" sau khi đã lập biên bản.
 - Trước khi có quyết định: hồ sơ chuyển sang hành vi `TIEP_TUC_SAU_BIEN_BAN` (khoản 11).
-- Sau khi đã có quyết định: ghi nhận theo khoản 12.
+- Sau khi đã có quyết định: Admin lập **quyết định mới** theo khoản 12 ngay trong hồ sơ. Quyết định cũ vẫn lưu và vẫn phải nộp phạt.
+
+## Cấu hình thời hạn
+
+Admin sửa ở **Cấu hình** trên web. Giá trị lưu trong MongoDB (`settings`), mỗi lần sửa ghi lại ai sửa, lúc nào, giá trị cũ và mới. Giá trị mới chỉ áp dụng cho hạn tính sau khi lưu; hồ sơ đang chạy giữ hạn cũ.
+
+| Cấu hình | Mặc định |
+| --- | --- |
+| Hạn tiền kiểm | 2 ngày |
+| Hạn kiểm tra thực địa | 3 ngày |
+| Hạn cam kết / số lần cam kết tối đa | 7 ngày / 3 lần |
+| Hạn ra quyết định | 7 ngày |
+| Hạn phá dỡ, khắc phục | 15 ngày |
+| Hạn hậu kiểm / kiểm tra sau cấp phép | 3 / 5 ngày |
+| Hạn cấp phép nhà ở riêng lẻ / công trình khác | 35 / 120 ngày |
+| Nhắc trước hạn | 1 ngày |
+| Số lần nhắc chủ nhà trước khi đề xuất cưỡng chế | 3 lần |
+
+## Nhắc hạn và thông báo
+
+- Vercel Cron gọi `/api/cron/reminders` khoảng 7 giờ sáng mỗi ngày. Hồ sơ sắp đến hạn hoặc quá hạn được nhắc một lần mỗi ngày cho cán bộ phụ trách và Admin.
+- Thông báo trong app luôn chạy. Email chỉ gửi khi đã khai báo `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` trên project API của Vercel. Tài khoản demo không nhận email.
+- Nên đặt thêm `CRON_SECRET` để người ngoài không gọi được đường dẫn nhắc hạn.
+- Kênh gửi nằm riêng trong `backend/notifier.py`. Sau này thêm SMS hoặc Zalo bằng một lớp kênh mới, không sửa luồng hồ sơ.
+
+## Chấm đỏ trên bản đồ và hình ảnh
+
+- Mỗi hồ sơ đang mở là một chấm đỏ tại tọa độ điện thoại lúc báo. Admin thấy tất cả, cán bộ khu vực thấy hồ sơ được giao, người dân chỉ thấy điểm mình báo.
+- Bấm vào chấm để xem ảnh và mở hồ sơ. Người dân gửi tối đa 5 ảnh.
+- Ảnh bay chụp có mục riêng trong hồ sơ trên web: **Thêm ảnh bay chụp**, hoặc **Dùng ảnh mẫu** khi chưa có ảnh thật. Ảnh mẫu luôn có nhãn "Ảnh mẫu".
+- Trang Bản đồ có nút **Tạo 2 điểm giả lập** và **Xóa dữ liệu giả lập**. Hồ sơ do tài khoản demo gửi cũng mang nhãn "Giả lập" và bị xóa cùng.
+- Ảnh lưu ở collection `case_photos`, xem qua đường dẫn có chữ ký và có hạn dùng.
 
 ## 5 trường hợp vi phạm (Điều 25 NĐ 339/2026/NĐ-CP)
 
@@ -66,7 +119,7 @@ Hành vi tái phạm sau khi đã bị xử phạt (khoản 12) có khung riêng
 
 **Thẩm quyền:** Chủ tịch UBND cấp xã được phạt tới 500 triệu đồng với tổ chức, tức 250 triệu với cá nhân (Điều 79). Phần mềm cảnh báo khi mức phạt vượt ngưỡng này.
 
-**Gợi ý từ cảnh báo AI** (Cán bộ Quản lý xác nhận ở bước tiền kiểm):
+**Gợi ý từ cảnh báo AI** (Admin xác nhận ở bước tiền kiểm):
 
 | Luật AI | Case gợi ý |
 | --- | --- |

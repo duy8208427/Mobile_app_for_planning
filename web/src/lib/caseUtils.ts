@@ -8,12 +8,15 @@ import type {
 
 export const SOURCE_LABEL: Record<string, string> = {
   citizen_report: "Người dân",
+  hamlet_report: "Ấp",
   ai_violation: "AI",
+  aerial: "Ảnh bay chụp",
 };
 
 export const ROLE_LABEL: Record<string, string> = {
-  admin: "Cán bộ Quản lý",
-  manager: "Cán bộ Xử lý",
+  admin: "Admin",
+  manager: "Cán bộ khu vực",
+  system: "Tự động",
   citizen: "Người dân",
 };
 

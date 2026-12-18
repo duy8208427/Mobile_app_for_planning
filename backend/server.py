@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header, Request
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -46,6 +46,8 @@ class UserPublic(BaseModel):
     role: Literal["citizen", "manager", "admin"]
     phone: Optional[str] = None
     address: Optional[Address] = None
+    wards: List[str] = []  # Cán bộ khu vực: mã xã/phường phụ trách
+    locked: bool = False
     created_at: datetime
 
 class RegisterRequest(BaseModel):
@@ -79,6 +81,7 @@ class AdminUserCreate(BaseModel):
     full_name: str
     phone: Optional[str] = None
     role: Literal["citizen", "manager", "admin"] = "citizen"
+    wards: List[str] = []
 
 class AdminUserUpdate(BaseModel):
     email: Optional[EmailStr] = None
@@ -86,15 +89,20 @@ class AdminUserUpdate(BaseModel):
     full_name: Optional[str] = None
     phone: Optional[str] = None
     role: Optional[Literal["citizen", "manager", "admin"]] = None
+    wards: Optional[List[str]] = None
+    locked: Optional[bool] = None
 
 class ReportCreate(BaseModel):
     title: str
     description: str
     address: str
-    latitude: Optional[float] = None
-    longitude: Optional[float] = None
+    # GPS of the phone at the reported place: mandatory, it is the red dot on the map
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    gps_accuracy: Optional[float] = Field(default=None, ge=0)
+    reporter_type: Literal["citizen", "hamlet"] = "citizen"  # hamlet = ấp báo tin, lọc trước
     image_base64: Optional[str] = None  # data:image/jpeg;base64,....
-    images: Optional[List[str]] = None  # extra photos (data URLs), max 5 besides image_base64
+    images: Optional[List[str]] = None  # data URLs; at most 5 photos with image_base64
     violation_type: Optional[str] = "construction"  # construction|encroachment|zoning|other
 
 ReportStatus = Literal[
@@ -228,6 +236,8 @@ async def get_current_user(authorization: Optional[str] = Header(None)):
     user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0})
     if not user:
         raise HTTPException(status_code=401, detail="Người dùng không tồn tại")
+    if user.get("locked"):
+        raise HTTPException(status_code=401, detail="Tài khoản đã bị khóa")
     return user
 
 async def require_admin(user=Depends(get_current_user)):
@@ -237,13 +247,10 @@ async def require_admin(user=Depends(get_current_user)):
     return user
 
 async def require_staff(user=Depends(get_current_user)):
-    """Cán bộ: admin (Cán bộ Quản lý) hoặc manager (Cán bộ Xử lý)."""
+    """Cán bộ: admin hoặc manager (Cán bộ khu vực)."""
     if user.get("role") not in ("admin", "manager"):
         raise HTTPException(status_code=403, detail="Chỉ cán bộ mới có quyền truy cập")
     return user
-
-def is_staff(user: dict) -> bool:
-    return user.get("role") in ("admin", "manager")
 
 def normalize_report_status(status: Optional[str]) -> str:
     """Map legacy processing → assigned for 2-step workflow."""
@@ -268,6 +275,8 @@ def user_to_public(u: dict) -> dict:
         "role": u["role"],
         "phone": u.get("phone"),
         "address": u.get("address"),
+        "wards": u.get("wards") or [],
+        "locked": bool(u.get("locked")),
         "created_at": u["created_at"],
     }
 
@@ -296,6 +305,8 @@ async def login(payload: LoginRequest):
     user = await db.users.find_one({"email": payload.email.lower()})
     if not user or not verify_password(payload.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Email hoặc mật khẩu không đúng")
+    if user.get("locked"):
+        raise HTTPException(status_code=403, detail="Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.")
     token = create_token(user["id"], user["role"])
     return {"access_token": token, "user": user_to_public(user)}
 
@@ -348,9 +359,29 @@ async def change_password(payload: ChangePasswordRequest, user=Depends(get_curre
     return {"ok": True}
 
 # ---------- Reports ----------
+def api_base(request: Request) -> str:
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0]
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    return f"{proto}://{host}"
+
+def report_out(doc: dict, request: Request) -> dict:
+    return _photo_store.hydrate(normalize_report_doc(doc), api_base(request))
+
+async def officer_report_ids(user: dict) -> list:
+    """Reports behind the cases assigned to this officer."""
+    return await db.cases.distinct("report_id", {"assignment.officer_id": user["id"], "report_id": {"$ne": None}})
+
 @api_router.post("/reports", response_model=Report)
-async def create_report(payload: ReportCreate, user=Depends(get_current_user)):
-    report_id = str(uuid.uuid4())
+async def create_report(payload: ReportCreate, request: Request, user=Depends(get_current_user)):
+    photos = [p for p in [payload.image_base64, *(payload.images or [])] if p]
+    if len(photos) > 5:
+        raise HTTPException(status_code=400, detail="Tối đa 5 ảnh cho mỗi phản ánh.")
+    try:
+        check_payload({"photos": photos})
+    except PhotoError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    report_id, case_id = str(uuid.uuid4()), str(uuid.uuid4())
+    photos = [await _photo_store.put(case_id, p, now_utc()) for p in photos]
     doc = {
         "id": report_id,
         "user_id": user["id"],
@@ -360,8 +391,11 @@ async def create_report(payload: ReportCreate, user=Depends(get_current_user)):
         "address": payload.address,
         "latitude": payload.latitude,
         "longitude": payload.longitude,
-        "image_base64": payload.image_base64,
-        "images": (payload.images or [])[:5],
+        "gps_accuracy": payload.gps_accuracy,
+        "reporter_type": payload.reporter_type,
+        "case_id": case_id,
+        "image_base64": None,
+        "images": photos,
         "violation_type": payload.violation_type or "construction",
         "status": "received",
         "admin_response": None,
@@ -376,7 +410,7 @@ async def create_report(payload: ReportCreate, user=Depends(get_current_user)):
         "id": str(uuid.uuid4()),
         "user_id": user["id"],
         "title": "Đã tiếp nhận báo cáo",
-        "body": f"Báo cáo \"{payload.title}\" đã được hệ thống tiếp nhận và đang chờ Cán bộ Quản lý tiền kiểm.",
+        "body": f"Báo cáo \"{payload.title}\" đã được hệ thống tiếp nhận và đang chờ tiền kiểm.",
         "type": "report_status",
         "related_report_id": report_id,
         "read": False,
@@ -384,42 +418,42 @@ async def create_report(payload: ReportCreate, user=Depends(get_current_user)):
     })
     doc.pop("_id", None)
     # Bước 1: mỗi phản ánh mở một hồ sơ vụ việc
-    case = await _cases_router.create_case_from_report(doc, user)
-    doc["case_id"] = case["id"]
-    return normalize_report_doc(doc)
+    await _cases_router.create_case_from_report(doc, user)
+    return report_out(doc, request)
 
 @api_router.get("/reports/mine", response_model=List[Report])
-async def list_my_reports(user=Depends(get_current_user)):
+async def list_my_reports(request: Request, user=Depends(get_current_user)):
     cursor = db.reports.find({"user_id": user["id"]}, {"_id": 0}).sort("created_at", -1)
     rows = await cursor.to_list(500)
-    return [normalize_report_doc(r) for r in rows]
+    return [report_out(r, request) for r in rows]
 
 @api_router.get("/reports", response_model=List[Report])
-async def list_all_reports(status: Optional[str] = None, staff=Depends(require_staff)):
+async def list_all_reports(request: Request, status: Optional[str] = None, staff=Depends(require_staff)):
     q: dict = {}
     want = normalize_report_status(status) if status else None
     if want == "assigned":
         q["status"] = {"$in": ["assigned", "processing"]}
     elif want:
         q["status"] = want
-    elif staff.get("role") == "manager":
-        # Manager queue: assigned + pending_approval (xem đã gửi)
-        q["status"] = {"$in": ["assigned", "processing", "pending_approval"]}
+    if staff.get("role") == "manager":
+        q["id"] = {"$in": await officer_report_ids(staff)}
     cursor = db.reports.find(q, {"_id": 0}).sort("created_at", -1)
     rows = await cursor.to_list(1000)
-    return [normalize_report_doc(r) for r in rows]
+    return [report_out(r, request) for r in rows]
 
 @api_router.get("/reports/{report_id}", response_model=Report)
-async def get_report(report_id: str, user=Depends(get_current_user)):
+async def get_report(report_id: str, request: Request, user=Depends(get_current_user)):
     r = await db.reports.find_one({"id": report_id}, {"_id": 0})
     if not r:
         raise HTTPException(status_code=404, detail="Không tìm thấy báo cáo")
-    if not is_staff(user) and r["user_id"] != user["id"]:
+    allowed = (user["role"] == "admin" or r["user_id"] == user["id"]
+               or (user["role"] == "manager" and report_id in await officer_report_ids(user)))
+    if not allowed:
         raise HTTPException(status_code=403, detail="Không có quyền")
-    return normalize_report_doc(r)
+    return report_out(r, request)
 
 @api_router.put("/reports/{report_id}", response_model=Report)
-async def update_report(report_id: str, payload: ReportUpdate, staff=Depends(require_staff)):
+async def update_report(report_id: str, payload: ReportUpdate, request: Request, staff=Depends(require_admin)):
     r = await db.reports.find_one({"id": report_id})
     if not r:
         raise HTTPException(status_code=404, detail="Không tìm thấy báo cáo")
@@ -431,35 +465,9 @@ async def update_report(report_id: str, payload: ReportUpdate, staff=Depends(req
 
     current = normalize_report_status(r.get("status"))
     new_status = normalize_report_status(payload.status)
-    role = staff.get("role")
-
-    if role == "manager":
-        if current != "assigned" or new_status != "pending_approval":
-            raise HTTPException(
-                status_code=403,
-                detail="Người thực hiện chỉ được gửi kết quả (Đã giao → Chờ duyệt).",
-            )
-        notes = (payload.implementer_notes or "").strip()
-        if not notes:
-            raise HTTPException(status_code=400, detail="Vui lòng nhập nội dung xử lý.")
-        update = {
-            "status": "pending_approval",
-            "implementer_notes": notes,
-            "handled_by": staff["full_name"],
-            "updated_at": now_utc(),
-        }
-        await db.reports.update_one({"id": report_id}, {"$set": update})
-        # Không thông báo người gửi — chờ Admin phê duyệt
-        updated = await db.reports.find_one({"id": report_id}, {"_id": 0})
-        return normalize_report_doc(updated)
-
-    # Admin transitions
-    if role != "admin":
-        raise HTTPException(status_code=403, detail="Không có quyền")
-
     allowed = {
         "received": {"assigned", "rejected"},
-        "assigned": {"rejected"},
+        "assigned": {"resolved", "rejected"},
         "pending_approval": {"resolved", "rejected", "assigned"},
     }
     if new_status not in allowed.get(current, set()):
@@ -499,7 +507,7 @@ async def update_report(report_id: str, payload: ReportUpdate, staff=Depends(req
         })
 
     updated = await db.reports.find_one({"id": report_id}, {"_id": 0})
-    return normalize_report_doc(updated)
+    return report_out(updated, request)
 
 # ---------- AI Compare ----------
 def _parse_data_url(data: str):
@@ -697,13 +705,14 @@ async def mark_all_read(user=Depends(get_current_user)):
 
 # ---------- Stats (staff: admin web + manager app) ----------
 @api_router.get("/admin/stats")
-async def admin_stats(_staff=Depends(require_staff)):
-    total = await db.reports.count_documents({})
-    pending = await db.reports.count_documents({"status": "received"})
-    assigned = await db.reports.count_documents({"status": {"$in": ["assigned", "processing"]}})
-    pending_approval = await db.reports.count_documents({"status": "pending_approval"})
-    resolved = await db.reports.count_documents({"status": "resolved"})
-    rejected = await db.reports.count_documents({"status": "rejected"})
+async def admin_stats(staff=Depends(require_staff)):
+    scope = {} if staff["role"] == "admin" else {"id": {"$in": await officer_report_ids(staff)}}
+    total = await db.reports.count_documents(scope)
+    pending = await db.reports.count_documents({**scope, "status": "received"})
+    assigned = await db.reports.count_documents({**scope, "status": {"$in": ["assigned", "processing"]}})
+    pending_approval = await db.reports.count_documents({**scope, "status": "pending_approval"})
+    resolved = await db.reports.count_documents({**scope, "status": "resolved"})
+    rejected = await db.reports.count_documents({**scope, "status": "rejected"})
     return {
         "total": total,
         "pending": pending,
@@ -716,6 +725,40 @@ async def admin_stats(_staff=Depends(require_staff)):
     }
 
 # ---------- Users CMS (admin only) ----------
+USER_FIELD_LABELS = {"full_name": "Họ tên", "email": "Email", "phone": "Số điện thoại", "role": "Vai trò",
+                     "wards": "Khu vực phụ trách", "locked": "Khóa"}
+ROLE_LABELS = {"admin": "Admin", "manager": "Cán bộ khu vực", "citizen": "Người dân"}
+
+async def audit_user(action: str, target: dict, admin: dict, changes: Optional[list] = None) -> None:
+    await db.user_audit.insert_one({
+        "id": str(uuid.uuid4()), "action": action, "target_id": target["id"], "target_name": target["full_name"],
+        "target_email": target["email"], "changes": changes or [],
+        "by_id": admin["id"], "by_name": admin["full_name"], "at": now_utc(),
+    })
+
+async def check_wards(codes: List[str]) -> List[str]:
+    codes = list(dict.fromkeys(codes))
+    if codes and await db.wards.count_documents({"code": {"$in": codes}}) != len(codes):
+        raise HTTPException(status_code=400, detail="Có mã xã/phường không tồn tại.")
+    return codes
+
+async def open_case_codes(officer_id: str, extra: Optional[dict] = None) -> List[str]:
+    rows = await db.cases.find(
+        {"assignment.officer_id": officer_id, "status": {"$nin": ["da_dong", "khong_vi_pham"]}, **(extra or {})},
+        {"_id": 0, "code": 1},
+    ).to_list(1000)
+    return [r["code"] for r in rows]
+
+def still_in_charge(codes: List[str]) -> HTTPException:
+    shown = ", ".join(codes[:5]) + ("..." if len(codes) > 5 else "")
+    return HTTPException(
+        status_code=409,
+        detail=f"Cán bộ này còn {len(codes)} hồ sơ đang xử lý ({shown}). Hãy đổi cán bộ phụ trách trước.")
+
+@api_router.get("/admin/users/audit")
+async def users_audit(_admin=Depends(require_admin)):
+    return await db.user_audit.find({}, {"_id": 0}).sort("at", -1).to_list(300)
+
 @api_router.get("/admin/users", response_model=List[UserPublic])
 async def list_users(
     role: Optional[Literal["citizen", "manager", "admin"]] = None,
@@ -728,7 +771,7 @@ async def list_users(
     return [user_to_public(u) for u in users]
 
 @api_router.post("/admin/users", response_model=UserPublic)
-async def create_user(payload: AdminUserCreate, _admin=Depends(require_admin)):
+async def create_user(payload: AdminUserCreate, admin=Depends(require_admin)):
     email = str(payload.email).strip().lower()
     full_name = payload.full_name.strip()
     if not full_name:
@@ -745,9 +788,13 @@ async def create_user(payload: AdminUserCreate, _admin=Depends(require_admin)):
         "full_name": full_name,
         "phone": payload.phone.strip() if isinstance(payload.phone, str) and payload.phone.strip() else payload.phone,
         "role": payload.role,
+        "wards": await check_wards(payload.wards) if payload.role == "manager" else [],
+        "locked": False,
         "created_at": now_utc(),
     }
     await db.users.insert_one(user_doc)
+    await audit_user("create", user_doc, admin,
+                     [{"field": "Vai trò", "old": None, "new": ROLE_LABELS[payload.role]}])
     return user_to_public(user_doc)
 
 @api_router.put("/admin/users/{user_id}", response_model=UserPublic)
@@ -784,6 +831,24 @@ async def update_user(user_id: str, payload: AdminUserUpdate, admin=Depends(requ
             raise HTTPException(status_code=400, detail="Không thể hạ quyền tài khoản đang đăng nhập")
         update["role"] = payload.role
 
+    role = update.get("role", target["role"])
+    if role != "manager":
+        if target["role"] == "manager":
+            codes = await open_case_codes(user_id)
+            if codes:
+                raise still_in_charge(codes)
+            update["wards"] = []
+    elif payload.wards is not None:
+        update["wards"] = await check_wards(payload.wards)
+        codes = await open_case_codes(user_id, {"ward_code": {"$nin": [None, *update["wards"]]}})
+        if codes:
+            raise still_in_charge(codes)
+
+    if payload.locked is not None:
+        if is_self and payload.locked:
+            raise HTTPException(status_code=400, detail="Không thể khóa tài khoản đang đăng nhập")
+        update["locked"] = payload.locked
+
     if payload.password is not None and payload.password != "":
         if len(payload.password) < 6:
             raise HTTPException(status_code=400, detail="Mật khẩu phải có ít nhất 6 ký tự")
@@ -791,6 +856,25 @@ async def update_user(user_id: str, payload: AdminUserUpdate, admin=Depends(requ
 
     if update:
         await db.users.update_one({"id": user_id}, {"$set": update})
+        old_values = user_to_public(target)
+
+        def shown(field, value):
+            if field == "role":
+                return ROLE_LABELS.get(value, value)
+            if field == "wards":
+                return ", ".join(value or []) or "Chưa phân"
+            if field == "locked":
+                return "Có" if value else "Không"
+            return value
+
+        changes = [{"field": USER_FIELD_LABELS[k], "old": shown(k, old_values.get(k)), "new": shown(k, v)}
+                   for k, v in update.items() if k in USER_FIELD_LABELS and old_values.get(k) != v]
+        if "password_hash" in update:
+            changes.append({"field": "Mật khẩu", "old": None, "new": "Đã đặt lại"})
+        if changes:
+            locking = update.get("locked") is not None and update["locked"] != old_values["locked"]
+            await audit_user(("lock" if update["locked"] else "unlock") if locking else "update",
+                             target, admin, changes)
 
     updated = await db.users.find_one({"id": user_id}, {"_id": 0, "password_hash": 0})
     return user_to_public(updated)
@@ -799,9 +883,14 @@ async def update_user(user_id: str, payload: AdminUserUpdate, admin=Depends(requ
 async def delete_user(user_id: str, admin=Depends(require_admin)):
     if user_id == admin["id"]:
         raise HTTPException(status_code=400, detail="Không thể xóa tài khoản đang đăng nhập")
-    result = await db.users.delete_one({"id": user_id})
-    if result.deleted_count == 0:
+    target = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not target:
         raise HTTPException(status_code=404, detail="Người dùng không tồn tại")
+    codes = await open_case_codes(user_id)
+    if codes:
+        raise still_in_charge(codes)
+    await db.users.delete_one({"id": user_id})
+    await audit_user("delete", target, admin)
     return {"ok": True}
 
 # ---------- Seed ----------
@@ -1057,19 +1146,39 @@ async def seed_data():
         {"$set": {"legal_basis": ["Đang cập nhật"]}},
     )
 
+import deadlines
+from notifier import Notifier
+from photo_store import PhotoError, PhotoStore, check_payload
+from routers.settings import create_settings_router, sync_wards
 from routers.planning import create_planning_routers
 from routers.surveys import create_survey_router
 from routers.cases import create_case_router
 
 _planning_router, _violations_router, seed_planning_data = create_planning_routers(
-    db, get_current_user, require_admin, now_utc, require_staff=require_staff
+    db, get_current_user, require_admin, now_utc
 )
+_photo_store = PhotoStore(db, f"case-photos:{JWT_SECRET}")
+_notifier = Notifier(db, now_utc)
 _surveys_router = create_survey_router(db, get_current_user, require_staff, now_utc)
 api_router.include_router(_planning_router)
 api_router.include_router(_violations_router)
 api_router.include_router(_surveys_router)
-_cases_router = create_case_router(db, get_current_user, require_staff, require_admin, now_utc)
+_cases_router = create_case_router(db, get_current_user, require_staff, require_admin, now_utc, _notifier, _photo_store)
 api_router.include_router(_cases_router)
+api_router.include_router(create_settings_router(db, get_current_user, require_staff, require_admin, now_utc, _notifier))
+
+
+async def seed_wards():
+    """Communes from the parcels, then the demo officer gets all of them once."""
+    await db.parcels.create_index("MaPhuongXa")
+    await db.wards.create_index("code", unique=True)
+    if await db.wards.count_documents({}) == 0:
+        await sync_wards(db)
+    codes = [w["code"] for w in await db.wards.find({}, {"_id": 0, "code": 1}).to_list(2000)]
+    if codes:
+        await db.users.update_one({"email": "manager@quyhoach.vn", "role": "manager", "wards": {"$exists": False}},
+                                  {"$set": {"wards": codes}})
+    await _cases_router.backfill_wards()
 
 
 async def ensure_case_indexes():
@@ -1078,6 +1187,9 @@ async def ensure_case_indexes():
     await db.cases.create_index("assignment.officer_id")
     await db.cases.create_index("reporter_user_id")
     await db.cases.create_index("violator_user_id")
+    await db.cases.create_index("report_id")
+    await db.case_photos.create_index("id", unique=True)
+    await db.case_photos.create_index("case_id")
     await db.cases.create_index([("so_to", 1), ("so_thua", 1)])
     await db.permits.create_index([("so_to", 1), ("so_thua", 1)])
 
@@ -1088,6 +1200,8 @@ async def on_startup():
         await seed_data()
         await seed_planning_data()
         await ensure_case_indexes()
+        await deadlines.seed(db, now_utc())
+        await seed_wards()
     except Exception:
         logging.getLogger(__name__).exception(
             "Seed failed — API still starts so health checks can pass"

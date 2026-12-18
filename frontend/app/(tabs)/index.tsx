@@ -125,8 +125,8 @@ export default function Home() {
       icon: "map-outline" as const,
       iconColor: "#B45309",
       iconBg: "#FFEDD5",
-      title: "Nhà đã xác nhận",
-      desc: "Flycam vs địa chính",
+      title: "Bản đồ",
+      desc: "Điểm tôi đã báo",
       onPress: () => router.push("/violations-map" as Href),
     },
     {
@@ -371,14 +371,14 @@ export default function Home() {
               onPress={() => router.push("/violations-map" as Href)}
             >
               <View style={[styles.iconBox, styles.featureIcon, { backgroundColor: "#FEE2E2" }]}>
-                <Ionicons name="airplane-outline" size={21} color={colors.alert} />
+                <Ionicons name="location-outline" size={21} color={colors.alert} />
               </View>
               <View style={styles.featureTextWrap}>
-                <Text style={styles.featureTitle}>Nghi vấn flycam</Text>
+                <Text style={styles.featureTitle}>Bản đồ sai phạm</Text>
                 <Text style={styles.featureDesc}>
                   {latestFlight
-                    ? `Đợt bay ${latestFlight} · ${pendingViolations} chờ duyệt`
-                    : "Cảnh báo AI từ ảnh flycam"}
+                    ? `Chấm đỏ báo cáo · đợt bay ${latestFlight}, ${pendingViolations} nghi vấn chờ duyệt`
+                    : "Chấm đỏ tại vị trí bị báo cáo, nghi vấn từ flycam"}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
@@ -390,9 +390,14 @@ export default function Home() {
           <View style={styles.sectionWrap}>
             <View style={styles.sectionHead}>
               <Text style={styles.sectionTitle}>VIỆC ĐƯỢC GIAO</Text>
-              <TouchableOpacity onPress={() => router.push(casesHref())} testID="open-cases-link">
-                <Text style={styles.sectionLink}>Tất cả hồ sơ</Text>
-              </TouchableOpacity>
+              <View style={{ flexDirection: "row", gap: 16 }}>
+                <TouchableOpacity onPress={() => router.push("/violations-map" as Href)} testID="open-map-link">
+                  <Text style={styles.sectionLink}>Bản đồ</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => router.push(casesHref())} testID="open-cases-link">
+                  <Text style={styles.sectionLink}>Tất cả hồ sơ</Text>
+                </TouchableOpacity>
+              </View>
             </View>
             {loadingHome ? (
               <View style={styles.loadingCard}>

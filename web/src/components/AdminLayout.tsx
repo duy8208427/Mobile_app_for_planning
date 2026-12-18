@@ -9,6 +9,7 @@ const nav = [
   { to: "/admin/violations", label: "Nghi vấn AI" },
   { to: "/admin/catalog", label: "Danh mục vi phạm" },
   { to: "/admin/users", label: "Người dùng" },
+  { to: "/admin/settings", label: "Cấu hình" },
 ];
 
 export function AdminLayout() {
@@ -49,7 +50,7 @@ export function AdminLayout() {
         </nav>
         <div className="border-t border-border-subtle p-3 text-xs text-text-muted">
           <p className="font-medium text-text-main">{user?.full_name}</p>
-          <p className="text-primary">Cán bộ Quản lý</p>
+          <p className="text-primary">Admin</p>
           <p className="truncate">{user?.email}</p>
           <button
             type="button"

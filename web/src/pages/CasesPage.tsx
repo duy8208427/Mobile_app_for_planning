@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { fetchCases, fetchCatalog } from "../api/client";
-import type { CaseSummary, ViolationCatalog } from "../api/types";
+import { fetchCases, fetchCatalog, fetchWards } from "../api/client";
+import type { CaseSummary, ViolationCatalog, Ward } from "../api/types";
 import {
   SOURCE_LABEL,
   errMsg,
@@ -21,10 +21,13 @@ export function CasesPage() {
   const phase = params.get("phase") || "";
   const status = params.get("status") || "";
   const code = params.get("violation_code") || "";
+  const source = params.get("source") || "";
+  const ward = params.get("ward") || "";
   const overdue = params.get("overdue") === "true";
 
   const [catalog, setCatalog] = useState<ViolationCatalog | null>(null);
   const [items, setItems] = useState<CaseSummary[]>([]);
+  const [wards, setWards] = useState<Ward[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -40,16 +43,19 @@ export function CasesPage() {
     fetchCatalog()
       .then(setCatalog)
       .catch((e) => setError(errMsg(e, "Lỗi tải danh mục")));
+    fetchWards()
+      .then(setWards)
+      .catch(() => undefined);
   }, []);
 
   const load = useCallback(() => {
     setLoading(true);
     setError("");
-    fetchCases({ phase, status, violation_code: code, overdue })
+    fetchCases({ phase, status, violation_code: code, overdue, source, ward })
       .then(setItems)
       .catch((e) => setError(errMsg(e, "Lỗi tải hồ sơ")))
       .finally(() => setLoading(false));
-  }, [phase, status, code, overdue]);
+  }, [phase, status, code, overdue, source, ward]);
 
   useEffect(() => {
     load();
@@ -129,6 +135,32 @@ export function CasesPage() {
               </option>
             ))}
           </select>
+          <select
+            value={source}
+            onChange={(e) => setParam("source", e.target.value)}
+            className="border border-border-subtle bg-white px-2 py-1 text-sm"
+            aria-label="Nguồn tin"
+          >
+            <option value="">Tất cả nguồn tin</option>
+            {Object.entries(SOURCE_LABEL).map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <select
+            value={ward}
+            onChange={(e) => setParam("ward", e.target.value)}
+            className="border border-border-subtle bg-white px-2 py-1 text-sm"
+            aria-label="Xã/phường"
+          >
+            <option value="">Tất cả xã/phường</option>
+            {wards.map((w) => (
+              <option key={w.code} value={w.code}>
+                {w.name || `Mã ${w.code}`}
+              </option>
+            ))}
+          </select>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -151,7 +183,7 @@ export function CasesPage() {
               <th className="p-3">Nguồn</th>
               <th className="p-3">Trạng thái</th>
               <th className="p-3">Hành vi vi phạm</th>
-              <th className="p-3">Cán bộ Xử lý</th>
+              <th className="p-3">Cán bộ khu vực</th>
               <th className="p-3">Hạn xử lý</th>
               <th className="p-3">Cập nhật</th>
             </tr>
@@ -168,11 +200,17 @@ export function CasesPage() {
                 <td className="max-w-xs p-3">
                   <p className="font-medium">{c.title}</p>
                   {c.address && <p className="text-xs text-text-muted">{c.address}</p>}
+                  {c.ward_name && <p className="text-xs text-text-muted">{c.ward_name}</p>}
+                  {c.simulated && (
+                    <span className="mt-1 inline-block bg-orange-100 px-1.5 text-xs font-medium">Giả lập</span>
+                  )}
                 </td>
                 <td className="p-3">
                   <span
                     className={`inline-block border px-2 py-0.5 text-xs font-medium ${
-                      c.source === "ai_violation"
+                      c.source === "hamlet_report"
+                        ? "border-accent-alert text-accent-alert"
+                        : c.source === "ai_violation"
                         ? "border-primary text-primary"
                         : "border-border-strong"
                     }`}
@@ -181,7 +219,10 @@ export function CasesPage() {
                   </span>
                 </td>
                 <td className="p-3">
-                  <p className="font-medium">{c.status_label}</p>
+                  <p className="font-medium">
+                    {c.status_label}
+                    {c.status === "dang_cam_ket" && ` (lần ${c.commitment_count})`}
+                  </p>
                   <p className="text-xs text-text-muted">
                     GĐ {c.phase} · Bước {c.step}/16
                   </p>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { fetchOfficers, fetchPrecheckContext, runCaseAction } from "../api/client";
 import type {
@@ -13,7 +13,6 @@ import type {
 } from "../api/types";
 import {
   AI_RULE_LABEL,
-  compressImage,
   errMsg,
   findViolation,
   fineRange,
@@ -23,10 +22,14 @@ import {
   sortedViolations,
 } from "../lib/caseUtils";
 import { InfoGrid, Notice, PhotoGrid, dangerBtn, inputCls, primaryBtn } from "./CaseUi";
+import { ConfirmFineForm, EnforcementForm, ReassignForm, RemindForm } from "./CaseActionsExtra";
+import { Label, PhotoPicker } from "./FormParts";
 
-const OFFICER_ONLY: CaseAction[] = ["accept", "submit_record", "reinspect"];
+/** Việc phụ: xếp sau việc chính của bước, không tự mở. */
+const SECONDARY: CaseAction[] = ["confirm_fine", "report_continuing", "remind_owner", "reassign"];
+const OFFICER_TURN = ["da_giao_viec", "dang_kiem_tra", "dang_cam_ket", "cho_hau_kiem"];
 
-interface FormProps {
+export interface FormProps {
   c: CaseDetail;
   catalog: ViolationCatalog;
   submit: (action: CaseAction, payload: unknown) => Promise<void>;
@@ -43,15 +46,21 @@ export function CaseActionPanel({
   catalog: ViolationCatalog;
   onUpdated: (updated: CaseDetail) => void;
 }) {
-  const actions = c.available_actions.filter((a) => !OFFICER_ONLY.includes(a));
-  const officerActions = c.available_actions.filter((a) => OFFICER_ONLY.includes(a));
-  const [open, setOpen] = useState<CaseAction | null>(actions[0] ?? null);
+  // Chưa thu phạt thì chưa đóng được hồ sơ: đưa việc xác nhận nộp phạt lên đầu
+  const fineFirst = c.status === "hau_kiem_dat" && c.available_actions.includes("confirm_fine");
+  const main = c.available_actions.filter((a) => !SECONDARY.includes(a));
+  const rest = SECONDARY.filter((a) => c.available_actions.includes(a));
+  const actions = fineFirst
+    ? (["confirm_fine", ...main, ...rest.filter((a) => a !== "confirm_fine")] as CaseAction[])
+    : [...main, ...rest];
+  const first = fineFirst ? "confirm_fine" : main[0] ?? null;
+  const [open, setOpen] = useState<CaseAction | null>(first);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
 
   useEffect(() => {
-    setOpen(actions[0] ?? null);
+    setOpen(first);
     setError("");
   }, [c.status, c.available_actions.join(",")]);
 
@@ -75,20 +84,17 @@ export function CaseActionPanel({
   return (
     <section className="border border-border-strong bg-surface-white">
       <div className="border-b border-border-subtle bg-background-base px-4 py-2.5">
-        <h2 className="text-sm font-semibold uppercase tracking-wide">Thao tác của Cán bộ Quản lý</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide">Thao tác của Admin</h2>
       </div>
       <div className="space-y-3 p-4 text-sm">
         {done && <Notice tone="success">{done}</Notice>}
         {error && <Notice tone="alert">{error}</Notice>}
-        {actions.length === 0 && (
+        {main.length === 0 && (
           <p className="text-text-muted">
-            {officerActions.length > 0
-              ? "Hồ sơ đang chờ Cán bộ Xử lý thực hiện trên ứng dụng di động."
-              : "Không có thao tác nào ở bước hiện tại."}
+            {OFFICER_TURN.includes(c.status)
+              ? `Đang chờ ${c.assignment?.officer_name || "Cán bộ khu vực"} thực hiện trên ứng dụng di động.`
+              : "Không có thao tác bắt buộc nào ở bước hiện tại."}
           </p>
-        )}
-        {actions.length === 0 && c.status === "dang_kiem_tra" && (
-          <p className="text-xs text-text-muted">Cán bộ Xử lý đang kiểm tra thực địa, lập biên bản.</p>
         )}
         {actions.map((a) => {
           const meta = catalog.actions[a];
@@ -144,6 +150,16 @@ function ActionForm({ action, ...p }: FormProps & { action: CaseAction }) {
       );
     case "decide":
       return <DecideForm {...p} />;
+    case "redecide":
+      return <DecideForm {...p} again />;
+    case "remind_owner":
+      return <RemindForm {...p} />;
+    case "confirm_fine":
+      return <ConfirmFineForm {...p} />;
+    case "record_enforcement":
+      return <EnforcementForm {...p} />;
+    case "reassign":
+      return <ReassignForm {...p} />;
     case "report_continuing":
       return <ContinuingForm {...p} />;
     case "submit_permit":
@@ -160,22 +176,13 @@ function ActionForm({ action, ...p }: FormProps & { action: CaseAction }) {
           {...p}
           action="close"
           label="Ghi chú đóng hồ sơ"
-          placeholder="Đã khắc phục, đóng hồ sơ lưu trữ"
+          placeholder="Đã thi hành xong"
           button="Đóng hồ sơ lưu trữ"
         />
       );
     default:
       return <p className="text-text-muted">Thao tác này chưa được hỗ trợ trên web.</p>;
   }
-}
-
-function Label({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
-  return (
-    <span className="block text-sm font-medium">
-      {children}
-      {hint && <span className="ml-1 text-xs font-normal text-text-muted">{hint}</span>}
-    </span>
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -197,6 +204,7 @@ function PrecheckForm({ c, catalog, submit, busy }: FormProps) {
   const [result, setResult] = useState<"violation" | "no_violation">("violation");
   const [code, setCode] = useState(c.violation_code || c.suggested_code || "");
   const [note, setNote] = useState("");
+  const [closeReason, setCloseReason] = useState("nhan_nham");
 
   useEffect(() => {
     fetchPrecheckContext(c.id)
@@ -214,6 +222,7 @@ function PrecheckForm({ c, catalog, submit, busy }: FormProps) {
     e.preventDefault();
     const payload: Record<string, unknown> = { result };
     if (result === "violation" && code) payload.violation_code = code;
+    if (result === "no_violation") payload.close_reason = closeReason;
     if (note.trim()) payload.note = note.trim();
     submit("precheck", payload);
   };
@@ -351,12 +360,24 @@ function PrecheckForm({ c, catalog, submit, busy }: FormProps) {
       </fieldset>
       {result === "violation" && (
         <label className="block">
-          <Label hint="(Cán bộ Xử lý có thể điều chỉnh khi lập biên bản)">Hành vi nghi vi phạm</Label>
+          <Label hint="(Cán bộ khu vực có thể điều chỉnh khi lập biên bản)">Hành vi nghi vi phạm</Label>
           <select value={code} onChange={(e) => setCode(e.target.value)} className={inputCls}>
             <option value="">— Chưa xác định —</option>
             {sortedViolations(catalog).map((v) => (
               <option key={v.code} value={v.code}>
                 {v.order}. {v.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {result === "no_violation" && (
+        <label className="block">
+          <Label>Lý do đóng hồ sơ</Label>
+          <select value={closeReason} onChange={(e) => setCloseReason(e.target.value)} className={inputCls}>
+            {["nhan_nham", "khong_vi_pham"].map((k) => (
+              <option key={k} value={k}>
+                {catalog.close_reasons[k]}
               </option>
             ))}
           </select>
@@ -381,21 +402,26 @@ function PrecheckForm({ c, catalog, submit, busy }: FormProps) {
 // Bước 5: Giao việc
 // ---------------------------------------------------------------------------
 
-function useOfficers() {
+/** Cán bộ khu vực phụ trách xã/phường của hồ sơ. */
+export function useOfficers(caseId: string) {
   const [officers, setOfficers] = useState<CaseOfficer[]>([]);
   const [error, setError] = useState("");
   useEffect(() => {
-    fetchOfficers()
-      .then(setOfficers)
+    fetchOfficers(caseId)
+      .then((rows) => {
+        setOfficers(rows);
+        if (!rows.length)
+          setError("Chưa có Cán bộ khu vực phụ trách xã/phường này. Vào mục Người dùng để phân khu vực.");
+      })
       .catch((e) => setError(errMsg(e, "Lỗi tải danh sách cán bộ")));
-  }, []);
+  }, [caseId]);
   return { officers, error };
 }
 
-function AssignForm({ c, submit, busy }: FormProps) {
-  const { officers, error } = useOfficers();
+function AssignForm({ c, catalog, submit, busy }: FormProps) {
+  const { officers, error } = useOfficers(c.id);
   const [officerId, setOfficerId] = useState(c.assignment?.officer_id || "");
-  const [due, setDue] = useState(isoDatePlus(3));
+  const [due, setDue] = useState(isoDatePlus(catalog.deadlines.inspection_days));
   const [instructions, setInstructions] = useState("");
 
   useEffect(() => {
@@ -415,7 +441,7 @@ function AssignForm({ c, submit, busy }: FormProps) {
     <form onSubmit={onSubmit} className="space-y-3">
       {error && <Notice tone="alert">{error}</Notice>}
       <label className="block">
-        <Label>Cán bộ Xử lý</Label>
+        <Label>Cán bộ khu vực</Label>
         <select
           value={officerId}
           onChange={(e) => setOfficerId(e.target.value)}
@@ -465,9 +491,9 @@ function AssignForm({ c, submit, busy }: FormProps) {
 // Bước 9–10: Quyết định xử phạt
 // ---------------------------------------------------------------------------
 
-function DecideForm({ c, catalog, submit, busy }: FormProps) {
+function DecideForm({ c, catalog, submit, busy, again }: FormProps & { again?: boolean }) {
   const [code, setCode] = useState(
-    c.violation_code || c.precheck?.violation_code || c.suggested_code || ""
+    again ? "TIEP_TUC_SAU_BIEN_BAN" : c.violation_code || c.precheck?.violation_code || c.suggested_code || ""
   );
   const [workType, setWorkType] = useState<WorkType>(c.work_type || "a");
   const [subject, setSubject] = useState<SubjectType>(
@@ -481,6 +507,7 @@ function DecideForm({ c, catalog, submit, busy }: FormProps) {
   const [extra, setExtra] = useState(entry?.extra_penalties || "");
   const [remedyDeadline, setRemedyDeadline] = useState(isoDatePlus(catalog.permit_days.demolish));
   const [decisionNo, setDecisionNo] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
 
   // Khi đổi hành vi: điền lại biện pháp khắc phục, hình thức bổ sung theo danh mục.
   useEffect(() => {
@@ -499,7 +526,7 @@ function DecideForm({ c, catalog, submit, busy }: FormProps) {
   const overAuthority = !!amount && amountNum > limit;
   const isRepeatK12 = c.repeat?.clause === "k12" && code === "TIEP_TUC_SAU_BIEN_BAN";
 
-  const permitTrack = !!entry?.permit_track && state === "dang_thi_cong";
+  const permitTrack = !again && !!entry?.permit_track && state === "dang_thi_cong";
   const permitDays =
     workType === "c" || workType === "d" ? catalog.permit_days.project : catalog.permit_days.house;
 
@@ -520,7 +547,8 @@ function DecideForm({ c, catalog, submit, busy }: FormProps) {
     if (remedy.trim()) payload.remedy = remedy.trim();
     if (extra.trim()) payload.extra_penalties = extra.trim();
     if (!permitTrack) payload.remedy_deadline = remedyDeadline;
-    submit("decide", payload);
+    if (photos.length) payload.photos = photos;
+    submit(again ? "redecide" : "decide", payload);
   };
 
   return (
@@ -528,9 +556,15 @@ function DecideForm({ c, catalog, submit, busy }: FormProps) {
       <Notice tone="info">
         <span className="text-xs">{catalog.legal_note}</span>
       </Notice>
+      {again && (
+        <Notice tone="warning">
+          Hộ dân vẫn xây sau quyết định {c.decision?.decision_no}. Quyết định mới áp dụng khoản 12 Điều 25; quyết định
+          cũ vẫn lưu trong hồ sơ và vẫn phải nộp phạt.
+        </Notice>
+      )}
       <label className="block">
         <Label>Hành vi vi phạm</Label>
-        <select value={code} onChange={(e) => setCode(e.target.value)} className={inputCls} required>
+        <select disabled={again} value={code} onChange={(e) => setCode(e.target.value)} className={inputCls} required>
           <option value="" disabled>
             — Chọn hành vi —
           </option>
@@ -679,8 +713,10 @@ function DecideForm({ c, catalog, submit, busy }: FormProps) {
         />
       </label>
 
+      <PhotoPicker photos={photos} onChange={setPhotos} max={4} label="Ảnh quyết định đã ký (không bắt buộc)" />
+
       <button type="submit" disabled={busy || !canSubmit} className={primaryBtn}>
-        {busy ? "Đang ban hành…" : "Ban hành quyết định xử phạt"}
+        {busy ? "Đang ban hành…" : again ? "Ban hành quyết định mới" : "Ban hành quyết định xử phạt"}
       </button>
     </form>
   );
@@ -743,7 +779,7 @@ function ContinuingForm({ c, submit, busy }: FormProps) {
       <Notice tone="warning">
         {beforeDecision
           ? "Vẫn tiếp tục thi công sau khi đã lập biên bản: hồ sơ chuyển sang hành vi “Tiếp tục xây dựng sau khi đã bị lập biên bản” (khoản 11 Điều 25)."
-          : "Vẫn tiếp tục thi công sau khi đã có quyết định xử phạt (khoản 12 Điều 25): ghi nhận để xử lý tiếp."}
+          : "Vẫn tiếp tục thi công sau khi đã có quyết định xử phạt (khoản 12 Điều 25): sau khi ghi nhận, Admin lập được quyết định mới ngay trong hồ sơ."}
       </Notice>
       <label className="block">
         <Label>Mô tả hiện trạng</Label>
@@ -763,7 +799,7 @@ function ContinuingForm({ c, submit, busy }: FormProps) {
   );
 }
 
-function SubmitPermitForm({ c, submit, busy }: FormProps) {
+function SubmitPermitForm({ c, catalog, submit, busy }: FormProps) {
   const [permitNo, setPermitNo] = useState("");
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -774,7 +810,7 @@ function SubmitPermitForm({ c, submit, busy }: FormProps) {
       <p className="text-xs text-text-muted">
         Nhập thay người vi phạm khi họ nộp giấy phép trực tiếp.
         {c.permit_track?.deadline ? ` Hạn cấp phép: ${formatDate(c.permit_track.deadline)}.` : ""} Sau khi nộp, Cán bộ
-        Xử lý kiểm tra hiện trạng trong 5 ngày.
+        khu vực kiểm tra hiện trạng trong {catalog.permit_days.check} ngày.
       </p>
       <label className="block">
         <Label>Số giấy phép xây dựng được cấp / điều chỉnh</Label>
@@ -818,73 +854,6 @@ function PermitExpiredForm({ c, catalog, submit, busy }: FormProps) {
   );
 }
 
-function PhotoPicker({
-  photos,
-  onChange,
-  max,
-  label,
-}: {
-  photos: string[];
-  onChange: (p: string[]) => void;
-  max: number;
-  label: string;
-}) {
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const onFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    setError("");
-    setLoading(true);
-    try {
-      const room = max - photos.length;
-      const picked = Array.from(files).slice(0, room);
-      const urls = await Promise.all(picked.map((f) => compressImage(f)));
-      onChange([...photos, ...urls]);
-      if (files.length > room) setError(`Chỉ giữ tối đa ${max} ảnh.`);
-    } catch (e) {
-      setError(errMsg(e, "Lỗi xử lý ảnh"));
-    } finally {
-      setLoading(false);
-    }
-  };
-  return (
-    <div>
-      <Label hint={`(${photos.length}/${max})`}>{label}</Label>
-      {photos.length < max && (
-        <input
-          type="file"
-          accept="image/*"
-          multiple={max > 1}
-          onChange={(e) => {
-            onFiles(e.target.files);
-            e.target.value = "";
-          }}
-          className="mt-1 block text-sm"
-        />
-      )}
-      {loading && <p className="mt-1 text-xs text-text-muted">Đang nén ảnh…</p>}
-      {error && <p className="mt-1 text-xs text-accent-alert">{error}</p>}
-      {photos.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-2">
-          {photos.map((p, i) => (
-            <div key={i} className="relative h-20 w-20 border border-border-subtle">
-              <img src={p} alt={`Ảnh ${i + 1}`} className="h-full w-full object-cover" />
-              <button
-                type="button"
-                onClick={() => onChange(photos.filter((_, j) => j !== i))}
-                className="absolute right-0 top-0 bg-black/70 px-1 text-xs text-white"
-                title="Xoá ảnh"
-              >
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function RemediationForm({ c, submit, busy }: FormProps) {
   const [finePaid, setFinePaid] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
@@ -912,22 +881,22 @@ function RemediationForm({ c, submit, busy }: FormProps) {
           <span className="text-text-muted">({formatVnd(c.decision.fine_amount)})</span>
         ) : null}
       </label>
-      <PhotoPicker photos={receipt} onChange={setReceipt} max={1} label="Ảnh biên lai nộp phạt" />
+      <PhotoPicker photos={receipt} onChange={setReceipt} max={1} label={finePaid ? "Ảnh biên lai nộp phạt (bắt buộc)" : "Ảnh biên lai nộp phạt"} />
       <PhotoPicker photos={photos} onChange={setPhotos} max={6} label="Ảnh hiện trạng sau khắc phục (1–6 ảnh)" />
       <label className="block">
         <Label>Ghi chú</Label>
         <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={inputCls} />
       </label>
-      <button type="submit" disabled={busy || photos.length === 0} className={primaryBtn}>
+      <button type="submit" disabled={busy || photos.length === 0 || (finePaid && !receipt.length)} className={primaryBtn}>
         {busy ? "Đang gửi…" : "Báo cáo kết quả khắc phục"}
       </button>
     </form>
   );
 }
 
-function ReinspectionForm({ c, submit, busy }: FormProps) {
-  const { officers, error } = useOfficers();
-  const [due, setDue] = useState(isoDatePlus(3));
+function ReinspectionForm({ c, catalog, submit, busy }: FormProps) {
+  const { officers, error } = useOfficers(c.id);
+  const [due, setDue] = useState(isoDatePlus(catalog.deadlines.reinspection_days));
   const [officerId, setOfficerId] = useState("");
   const [note, setNote] = useState("");
   const current = c.assignment?.officer_name;
@@ -961,7 +930,7 @@ function ReinspectionForm({ c, submit, busy }: FormProps) {
         />
       </label>
       <label className="block">
-        <Label>Cán bộ Xử lý hậu kiểm</Label>
+        <Label>Cán bộ khu vực hậu kiểm</Label>
         <select value={officerId} onChange={(e) => setOfficerId(e.target.value)} className={inputCls}>
           <option value="">{current ? `Giữ nguyên: ${current}` : "— Chọn cán bộ —"}</option>
           {sortedOfficers.map((o) => (

@@ -8,11 +8,12 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import case_flow as flow  # noqa: E402
+import deadlines  # noqa: E402
 
 NOW = datetime(2026, 11, 14, 9, 0, tzinfo=timezone.utc)
 TOMORROW = (NOW + timedelta(days=1)).date().isoformat()
-ADMIN = {"id": "u-admin", "role": "admin", "full_name": "Cán bộ Quản lý"}
-OFFICER = {"id": "u-officer", "role": "manager", "full_name": "Cán bộ Xử lý"}
+ADMIN = {"id": "u-admin", "role": "admin", "full_name": "Admin"}
+OFFICER = {"id": "u-officer", "role": "manager", "full_name": "Cán bộ khu vực"}
 OTHER_OFFICER = {"id": "u-other", "role": "manager", "full_name": "Cán bộ khác"}
 VIOLATOR = {"id": "u-violator", "role": "citizen", "full_name": "Người vi phạm"}
 REPORTER = {"id": "u-reporter", "role": "citizen", "full_name": "Người phản ánh"}
@@ -28,11 +29,12 @@ RECORD = {
     "subject_type": "ca_nhan",
     "stop_order": True,
     "photos": ["data:image/jpeg;base64,AAAA"],
+    "record_photos": ["data:image/jpeg;base64,BBBB"],
 }
 
 
-def run(case, action, payload, user):
-    sets, entry = flow.apply_action(case, action, payload, user, NOW)
+def run(case, action, payload, user, now=NOW, cfg=None):
+    sets, entry = flow.apply_action(case, action, payload, user, now, cfg)
     merged = dict(case)
     for key, value in sets.items():
         if "." in key:
@@ -99,13 +101,18 @@ def test_full_flow_with_failed_reinspection():
     c = run(c, "decide", {"decision_no": "QĐ-01", "fine_amount": 45_000_000, "remedy_deadline": TOMORROW}, ADMIN)
     assert c["status"] == "cho_khac_phuc"
     assert c["decision"]["fine_min"] == 40_000_000 and c["decision"]["fine_max"] == 50_000_000
-    c = run(c, "report_remediation", {"fine_paid": True, "photos": ["p"]}, VIOLATOR)
+    with pytest.raises(flow.FlowError):
+        run(c, "report_remediation", {"fine_paid": True, "photos": ["p"]}, VIOLATOR)  # receipt required
+    c = run(c, "report_remediation", {"fine_paid": True, "receipt_photo": "r", "photos": ["p"]}, VIOLATOR)
     c = run(c, "request_reinspection", {"due_date": TOMORROW}, ADMIN)
     c = run(c, "reinspect", {"result": "fail", "photos": ["p"], "note": "Chưa tháo dỡ hết"}, OFFICER)
-    assert c["status"] == "cho_khac_phuc"
-    c = run(c, "report_remediation", {"fine_paid": True, "photos": ["p2"]}, VIOLATOR)
-    c = run(c, "request_reinspection", {"due_date": TOMORROW}, ADMIN)
-    c = run(c, "reinspect", {"result": "pass", "photos": ["p3"]}, OFFICER)
+    assert c["status"] == "de_xuat_cuong_che"  # no endless loop
+    c = run(c, "record_enforcement", {"note": "Đã tháo dỡ", "photos": ["p3"]}, ADMIN)
+    with pytest.raises(flow.FlowError):
+        run(c, "close", {}, ADMIN)  # the fine is not confirmed yet
+    c = run(c, "confirm_fine", {}, OFFICER)  # uses the receipt the violator sent
+    assert c["fine_payments"][0]["receipt_photo"] == "r"
+    assert "confirm_fine" not in flow.available_actions(ADMIN, c)
     c = run(c, "close", {}, ADMIN)
     assert c["status"] == "da_dong" and c["step"] == 16 and c["phase"] == 4
     steps = [t["step"] for t in c["timeline"]]
@@ -216,3 +223,124 @@ def test_overdue():
     c = run(c, "assign", {"officer_id": OFFICER["id"], "due_date": TOMORROW}, ADMIN)
     assert not flow.is_overdue(c, NOW.date())
     assert flow.is_overdue(c, NOW.date() + timedelta(days=2))
+
+
+# ---------------- Cam kết tự tháo dỡ (tối đa 3 lần) ----------------
+COMMIT = {"violator_name": "Nguyễn Văn B", "violator_phone": "0903333444", "content": "Tự tháo dỡ mái tôn",
+          "photos": ["p"]}
+DAY = timedelta(days=1)
+
+
+def at_site():
+    c = run(new_case(), "precheck", {"result": "violation", "violation_code": "LAN_CHIEM"}, ADMIN)
+    c = run(c, "assign", {"officer_id": OFFICER["id"]}, ADMIN)
+    return run(c, "accept", {}, OFFICER)
+
+
+def test_default_deadlines_come_from_settings():
+    c = run(new_case(), "precheck", {"result": "violation"}, ADMIN)
+    c = run(c, "assign", {"officer_id": OFFICER["id"]}, ADMIN, cfg={"inspection_days": 9})
+    assert c["assignment"]["due_date"] == (NOW.date() + 9 * DAY).isoformat()
+
+
+def test_commitment_done_closes_case():
+    c = run(at_site(), "commit", COMMIT, OFFICER)
+    assert c["status"] == "dang_cam_ket" and flow.deadline_of(c) == (NOW.date() + 7 * DAY).isoformat()
+    c = run(c, "recheck", {"result": "done", "photos": ["p"]}, OFFICER, NOW + 2 * DAY)
+    assert c["status"] == "da_dong" and c["closed"]["reason_code"] == "da_thao_do"
+
+
+def test_three_broken_commitments_force_a_record():
+    c, now = at_site(), NOW
+    for n in (1, 2, 3):
+        assert "commit" in flow.available_actions(OFFICER, c)
+        c = run(c, "commit", COMMIT, OFFICER, now)
+        assert c["commitments"][-1]["no"] == n
+        with pytest.raises(flow.FlowError):  # too early to call it broken
+            run(c, "recheck", {"result": "not_done", "photos": ["p"]}, OFFICER, now)
+        now += 7 * DAY
+        c = run(c, "recheck", {"result": "not_done", "photos": ["p"]}, OFFICER, now)
+        assert c["status"] == "dang_kiem_tra" and not flow.is_overdue(c, now.date())
+    assert flow.available_actions(OFFICER, c) == ["submit_record"]
+    with pytest.raises(flow.FlowError):
+        run(c, "commit", COMMIT, OFFICER, now)
+    c = run(c, "submit_record", RECORD, OFFICER, now)
+    assert c["status"] == "cho_quyet_dinh" and flow.deadline_of(c) == (now.date() + 7 * DAY).isoformat()
+
+
+def test_commitment_maximum_is_fixed_when_the_case_starts_committing():
+    c = run(at_site(), "commit", COMMIT, OFFICER, cfg={"commitment_max": 1})
+    c = run(c, "recheck", {"result": "not_done", "photos": ["p"]}, OFFICER, NOW + 7 * DAY, cfg={"commitment_max": 5})
+    assert not flow.can_commit(c, {"commitment_max": 5})
+
+
+def test_commitment_rules():
+    c = at_site()
+    with pytest.raises(flow.FlowError):
+        run(c, "commit", {**COMMIT, "photos": []}, OFFICER)
+    with pytest.raises(flow.FlowError):
+        run(c, "commit", {**COMMIT, "due_date": (NOW.date() + 8 * DAY).isoformat()}, OFFICER)
+
+
+def test_owner_resists_goes_straight_to_record():
+    c = run(at_site(), "commit", COMMIT, OFFICER)
+    with pytest.raises(flow.FlowError):
+        run(c, "submit_record", RECORD, OFFICER)  # reason required
+    c = run(c, "submit_record", {**RECORD, "note": "Vẫn tiếp tục xây"}, OFFICER)
+    assert c["status"] == "cho_quyet_dinh"
+
+
+def test_officer_closes_when_no_violation_on_site():
+    c = run(at_site(), "no_violation", {"note": "Nhà đúng phép", "photos": ["p"]}, OFFICER)
+    assert c["status"] == "khong_vi_pham" and c["closed"]["reason_code"] == "khong_vi_pham"
+
+
+# ---------------- Nhắc hạn, cưỡng chế, quyết định mới ----------------
+def decided(**extra):
+    return run(through_record(), "decide",
+               {"decision_no": "QĐ-01", "fine_amount": 45_000_000, "remedy_deadline": TOMORROW, **extra}, ADMIN)
+
+
+def test_reminders_lead_to_enforcement_only_when_overdue():
+    c = decided()
+    c = run(c, "remind_owner", {"method": "goi_dien"}, OFFICER)
+    c = run(c, "remind_owner", {"method": "truc_tiep"}, OFFICER)
+    c = run(c, "remind_owner", {"method": "khac", "note": "Nhờ ấp"}, OFFICER)
+    assert c["status"] == "cho_khac_phuc" and flow.owner_reminders(c) == 3
+    assert not flow.should_enforce(c, NOW.date()) and flow.should_enforce(c, NOW.date() + 2 * DAY)
+    c = run(c, "remind_owner", {"method": "goi_dien"}, OFFICER, NOW + 2 * DAY)
+    assert c["status"] == "de_xuat_cuong_che" and c["timeline"][-1]["action"] == "propose_enforcement"
+    with pytest.raises(flow.FlowError):
+        run(decided(), "remind_owner", {"method": "x"}, OFFICER)
+
+
+def test_new_decision_after_continuing_to_build():
+    c = decided()
+    assert "redecide" not in flow.available_actions(ADMIN, c)
+    c = run(c, "report_continuing", {"note": "Vẫn xây"}, OFFICER)
+    assert "redecide" in flow.available_actions(ADMIN, c)
+    with pytest.raises(flow.FlowError):
+        run(c, "redecide", {"decision_no": "QĐ-01", "fine_amount": 45_000_000}, ADMIN)
+    c = run(c, "redecide", {"decision_no": "QĐ-09", "fine_amount": 45_000_000}, ADMIN)
+    assert c["decision"]["decision_no"] == "QĐ-09" and c["previous_decisions"][0]["decision_no"] == "QĐ-01"
+    assert c["decision"]["fine_min"] == 40_000_000  # khoản 12
+    assert [d["decision_no"] for d in flow.unpaid_decisions(c)] == ["QĐ-01", "QĐ-09"]
+    assert "redecide" not in flow.available_actions(ADMIN, c)
+
+
+def test_reassign_keeps_status():
+    c = run(at_site(), "reassign", {"officer_id": OTHER_OFFICER["id"], "officer_name": "X"}, ADMIN)
+    assert c["status"] == "dang_kiem_tra" and flow.available_actions(OFFICER, c) == []
+    assert "commit" in flow.available_actions(OTHER_OFFICER, c)
+
+
+def test_vietnamese_calendar_day():
+    assert flow.vn_today(datetime(2026, 11, 14, 18, 0, tzinfo=timezone.utc)).isoformat() == "2026-11-15"
+
+
+# ---------------- Cấu hình thời hạn ----------------
+@pytest.mark.parametrize("bad", [{"precheck_days": 0}, {"precheck_days": -1}, {"precheck_days": 1.5},
+                                 {"precheck_days": "3"}, {"precheck_days": True}, {"precheck_days": 999}, {"la": 1}])
+def test_settings_validation(bad):
+    with pytest.raises(ValueError):
+        deadlines.validate(bad)

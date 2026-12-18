@@ -6,14 +6,17 @@ const ACCOUNTS = [
   {
     email: "admin@quyhoach.vn",
     password: "Admin@123",
-    label: "Trần Văn Quản — Cán bộ Quản lý",
+    label: "Trần Văn Quản — Admin",
   },
 ] as const;
+const OTHER = "other";
 
 export function LoginPage() {
   const { user, loading, login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState<string>(ACCOUNTS[0].email);
+  const [otherEmail, setOtherEmail] = useState("");
+  const [otherPassword, setOtherPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -21,6 +24,7 @@ export function LoginPage() {
     return <Navigate to="/admin" replace />;
   }
 
+  const other = email === OTHER;
   const selected = ACCOUNTS.find((a) => a.email === email) ?? ACCOUNTS[0];
 
   const onSubmit = async (e: FormEvent) => {
@@ -28,9 +32,11 @@ export function LoginPage() {
     setError("");
     setSubmitting(true);
     try {
-      const u = await login(selected.email, selected.password);
+      const u = other
+        ? await login(otherEmail.trim(), otherPassword)
+        : await login(selected.email, selected.password);
       if (u.role !== "admin") {
-        setError("Tài khoản không có quyền quản trị web. Chỉ Cán bộ Quản lý mới đăng nhập được.");
+        setError("Tài khoản không có quyền quản trị web. Chỉ Admin mới đăng nhập được; cán bộ khu vực dùng ứng dụng.");
         return;
       }
       navigate("/admin");
@@ -72,9 +78,37 @@ export function LoginPage() {
                 {acc.label}
               </option>
             ))}
+            <option value={OTHER}>Tài khoản khác…</option>
           </select>
         </label>
-        <p className="mt-2 text-xs text-text-muted">{selected.email}</p>
+        {other ? (
+          <>
+            <label className="mt-4 block text-sm font-medium">
+              Email
+              <input
+                type="email"
+                autoComplete="username"
+                value={otherEmail}
+                onChange={(e) => setOtherEmail(e.target.value)}
+                className="mt-1 w-full border border-border-subtle px-3 py-2"
+                required
+              />
+            </label>
+            <label className="mt-4 block text-sm font-medium">
+              Mật khẩu
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={otherPassword}
+                onChange={(e) => setOtherPassword(e.target.value)}
+                className="mt-1 w-full border border-border-subtle px-3 py-2"
+                required
+              />
+            </label>
+          </>
+        ) : (
+          <p className="mt-2 text-xs text-text-muted">{selected.email}</p>
+        )}
         <button
           type="submit"
           disabled={submitting}

@@ -114,7 +114,7 @@ export function SurveysPage() {
       <h1 className="text-2xl font-bold">Đợt bay flycam</h1>
       <p className="mt-1 text-sm text-text-muted">
         Mỗi đợt bay chụp ảnh trực giao (GeoTIFF). AI tách mái nhà rồi đối chiếu với thửa đất để sinh nghi vấn,
-        Cán bộ Quản lý mở hồ sơ tiền kiểm từ trang Nghi vấn AI.
+        Admin mở hồ sơ tiền kiểm từ trang Nghi vấn AI.
       </p>
       {error && <p className="mt-4 text-sm text-accent-alert">{error}</p>}
       {info && <p className="mt-4 text-sm text-primary">{info}</p>}

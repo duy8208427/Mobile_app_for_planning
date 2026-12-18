@@ -154,10 +154,9 @@ def _violation_proj(user: dict) -> dict:
     return proj
 
 
-def create_planning_routers(db, get_current_user, require_admin, now_utc, require_staff=None):
+def create_planning_routers(db, get_current_user, require_admin, now_utc):
     planning_router = APIRouter(prefix="/planning", tags=["planning"])
     violations_router = APIRouter(prefix="/violations", tags=["violations"])
-    staff_dep = require_staff or require_admin
 
     @planning_router.get("/zones")
     async def list_planning_zones(user=Depends(get_current_user)):
@@ -382,6 +381,14 @@ def create_planning_routers(db, get_current_user, require_admin, now_utc, requir
         docs = await cursor.to_list(5000)
         return _feature_collection(docs)
 
+    def _scope(user: dict) -> dict:
+        """Officers: own communes only. Citizens see no one else's violations."""
+        if user.get("role") == "admin":
+            return {}
+        if user.get("role") == "manager":
+            return {"MaPhuongXa": {"$in": user.get("wards") or []}}
+        return {"id": None}
+
     @violations_router.get("")
     async def list_violations(
         status: Optional[str] = None,
@@ -389,10 +396,8 @@ def create_planning_routers(db, get_current_user, require_admin, now_utc, requir
         rule_id: Optional[str] = None,
         user=Depends(get_current_user),
     ):
-        q: dict = {}
-        if not _is_staff(user):
-            q["status"] = "confirmed"
-        elif status:
+        q: dict = _scope(user)
+        if status:
             q["status"] = status
         if mission_id:
             q["mission_id"] = mission_id
@@ -405,14 +410,15 @@ def create_planning_routers(db, get_current_user, require_admin, now_utc, requir
     async def violation_stats(user=Depends(get_current_user)):
         if not _is_staff(user):
             raise HTTPException(status_code=403, detail="Chỉ cán bộ")
-        pending = await db.violations.count_documents({"status": "pending_review"})
-        confirmed = await db.violations.count_documents({"status": "confirmed"})
-        rejected = await db.violations.count_documents({"status": "rejected"})
+        scope = _scope(user)
+        pending = await db.violations.count_documents({**scope, "status": "pending_review"})
+        confirmed = await db.violations.count_documents({**scope, "status": "confirmed"})
+        rejected = await db.violations.count_documents({**scope, "status": "rejected"})
         latest = await db.survey_jobs.find_one({}, {"_id": 0}, sort=[("created_at", -1)])
         latest_pending = 0
         if latest:
             latest_pending = await db.violations.count_documents(
-                {"mission_id": latest["id"], "status": "pending_review"}
+                {**scope, "mission_id": latest["id"], "status": "pending_review"}
             )
         return {
             "pending_review": pending,
@@ -428,10 +434,8 @@ def create_planning_routers(db, get_current_user, require_admin, now_utc, requir
         mission_id: Optional[str] = None,
         user=Depends(get_current_user),
     ):
-        q: dict = {}
-        if not _is_staff(user):
-            q["status"] = "confirmed"
-        elif status:
+        q: dict = _scope(user)
+        if status:
             q["status"] = status
         if mission_id:
             q["mission_id"] = mission_id
@@ -450,18 +454,16 @@ def create_planning_routers(db, get_current_user, require_admin, now_utc, requir
 
     @violations_router.get("/{violation_id}")
     async def get_violation(violation_id: str, user=Depends(get_current_user)):
-        v = await db.violations.find_one({"id": violation_id}, _violation_proj(user))
+        v = await db.violations.find_one({"$and": [{"id": violation_id}, _scope(user)]}, _violation_proj(user))
         if not v:
             raise HTTPException(status_code=404, detail="Không tìm thấy vi phạm")
-        if not _is_staff(user) and v.get("status") != "confirmed":
-            raise HTTPException(status_code=403, detail="Chưa công bố")
         return v
 
     @violations_router.patch("/{violation_id}/review")
     async def review_violation(
         violation_id: str,
         payload: ViolationReview,
-        staff=Depends(staff_dep),
+        staff=Depends(require_admin),
     ):
         v = await db.violations.find_one({"id": violation_id})
         if not v:
@@ -562,7 +564,7 @@ def create_planning_routers(db, get_current_user, require_admin, now_utc, requir
             )
         if await db.notifications.count_documents({"type": "violation_alert"}) == 0:
             staff = await db.users.find(
-                {"role": {"$in": ["manager", "admin"]}}, {"id": 1}
+                {"role": "admin"}, {"id": 1}
             ).to_list(20)
             latest = await db.survey_jobs.find_one({}, {"_id": 0}, sort=[("created_at", -1)])
             pending = await db.violations.count_documents({"status": "pending_review"})

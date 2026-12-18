@@ -3,15 +3,32 @@ from __future__ import annotations
 
 import re
 import uuid
+from datetime import timedelta
 from typing import Any, Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
+from pydantic import BaseModel
 
 import case_flow as flow
+import deadlines
+import samples
+from notifier import DEMO_EMAILS
+from photo_store import FILE_MIMES, REF, PhotoError, check_payload
 
 STAFF_ROLES = ("admin", "manager")
 # Statuses a violator sees (from the decision on)
-VIOLATOR_STATUSES = ("cho_cap_phep", "cho_khac_phuc", "da_bao_cao_khac_phuc", "cho_hau_kiem", "hau_kiem_dat", "da_dong")
+VIOLATOR_STATUSES = ("cho_cap_phep", "cho_khac_phuc", "da_bao_cao_khac_phuc", "cho_hau_kiem",
+                     "de_xuat_cuong_che", "hau_kiem_dat", "da_dong")
+FINAL_STATUSES = [k for k, v in flow.STATUSES.items() if v.final]
+SOURCES = {"citizen": "citizen_report", "hamlet": "hamlet_report"}
+MAX_AERIAL = 5
+MAX_FILES = 20
+FILE_KINDS = {"quyet_dinh": "Quyết định", "bien_ban": "Biên bản", "bien_lai": "Biên lai",
+              "cuong_che": "Hồ sơ cưỡng chế", "khac": "Khác"}
+# Kept away from the violator: anything that could point to the reporter or is internal
+HIDDEN_FROM_VIOLATOR = ("reporter_user_id", "reporter_name", "report_id", "precheck", "assignment", "photos",
+                        "aerial_photos", "description", "files", "reminders", "auto_reminders", "auto_reminded_on",
+                        "report_category", "source")
 LIST_PROJECTION = {
     "_id": 0,
     "inspection.photos": 0,
@@ -21,7 +38,24 @@ LIST_PROJECTION = {
     "repeat.photos": 0,
     "permit_track.photos": 0,
     "photos": 0,
+    "aerial_photos": 0,
+    "files": 0,
+    "geometry": 0,
+    "auto_reminders": 0,
 }
+
+
+class AerialPhoto(BaseModel):
+    image: Optional[str] = None  # data URL; leave out with use_sample
+    use_sample: bool = False
+    taken_on: Optional[str] = None
+    note: Optional[str] = None
+
+
+class CaseFile(BaseModel):
+    name: str
+    kind: str = "khac"
+    data: str  # data URL: image or PDF
 
 
 def _vn_date(iso: Optional[str]) -> str:
@@ -36,7 +70,7 @@ def _digits(phone: Optional[str]) -> str:
     return re.sub(r"\D", "", phone or "")
 
 
-def _case_view(case: dict, user: dict, today) -> dict:
+def _case_view(case: dict, user: dict, today, cfg: Optional[dict] = None) -> dict:
     """Shape a case for this viewer. Reporters and violators never see each other."""
     role = user.get("role")
     out = dict(case)
@@ -45,7 +79,11 @@ def _case_view(case: dict, user: dict, today) -> dict:
     out["phase_label"] = flow.PHASES.get(case.get("phase"), "")
     out["deadline"] = flow.deadline_of(case)
     out["overdue"] = flow.is_overdue(case, today)
-    out["available_actions"] = flow.available_actions(user, case)
+    out["available_actions"] = flow.available_actions(user, case, cfg)
+    out["commitment_count"] = flow.commitment_count(case)
+    out["reminder_count"] = len(case.get("reminders") or [])
+    out["unpaid_decisions"] = [{"decision_no": d["decision_no"], "fine_amount": d.get("fine_amount")}
+                               for d in flow.unpaid_decisions(case)]
     if case.get("violation_code"):
         out["violation_name"] = flow.VIOLATION_CATALOG[case["violation_code"]]["name"]
     if role == "admin":
@@ -53,7 +91,7 @@ def _case_view(case: dict, user: dict, today) -> dict:
     if role == "manager":
         return out  # access already limited to the assigned officer
     if case.get("violator_user_id") == user.get("id"):
-        for key in ("reporter_user_id", "reporter_name", "report_id", "precheck", "assignment"):
+        for key in HIDDEN_FROM_VIOLATOR:
             out.pop(key, None)
         out["timeline"] = [
             {k: t.get(k) for k in ("step", "label", "status", "at")}
@@ -62,7 +100,7 @@ def _case_view(case: dict, user: dict, today) -> dict:
         return out
     # Reporter: progress only
     keep = ("id", "code", "title", "address", "source", "status", "step", "phase", "created_at", "updated_at",
-            "status_label", "citizen_status_label", "phase_label")
+            "latitude", "longitude", "photos", "simulated", "status_label", "citizen_status_label", "phase_label")
     slim = {k: out.get(k) for k in keep}
     slim["timeline"] = [
         {"step": t.get("step"), "label": flow.STATUSES[t["status"]].citizen_label, "at": t.get("at")}
@@ -72,28 +110,30 @@ def _case_view(case: dict, user: dict, today) -> dict:
     return slim
 
 
-def create_case_router(db, get_current_user, require_staff, require_admin, now_utc):
+def create_case_router(db, get_current_user, require_staff, require_admin, now_utc, notifier, store):
     router = APIRouter(tags=["cases"])
 
-    async def notify(user_ids, title: str, body: str, case: dict) -> None:
-        ids = [u for u in dict.fromkeys(user_ids) if u]
-        if not ids:
-            return
-        now = now_utc()
-        await db.notifications.insert_many([
-            {
-                "id": str(uuid.uuid4()),
-                "user_id": uid,
-                "title": title,
-                "body": body,
-                "type": "case_status",
-                "related_case_id": case["id"],
-                "related_report_id": case.get("report_id"),
-                "read": False,
-                "created_at": now,
-            }
-            for uid in ids
-        ])
+    notify = notifier.send
+
+    def api_base(request: Request) -> str:
+        proto = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0]
+        host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+        return f"{proto}://{host}"
+
+    def today():
+        return flow.vn_today(now_utc())
+
+    async def view(case: dict, user: dict, request: Request) -> dict:
+        shaped = _case_view(case, user, today(), await deadlines.load(db))
+        if user.get("role") in STAFF_ROLES:
+            await add_ward_names([shaped])
+        return store.hydrate(shaped, api_base(request))
+
+    async def add_ward_names(rows: list[dict]) -> None:
+        names = {w["code"]: w.get("name") for w in await db.wards.find({}, {"_id": 0}).to_list(2000)}
+        for row in rows:
+            code = row.get("ward_code")
+            row["ward_name"] = (names.get(code) or f"Mã {code}") if code else None
 
     async def admin_ids() -> list[str]:
         rows = await db.users.find({"role": "admin"}, {"_id": 0, "id": 1}).to_list(200)
@@ -110,11 +150,33 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
     async def parcel_at(lon: Optional[float], lat: Optional[float]) -> Optional[dict]:
         if lon is None or lat is None:
             return None
+        point = {"type": "Point", "coordinates": [lon, lat]}
         return await db.parcels.find_one(
-            {"geometry": {"$geoIntersects": {"$geometry": {"type": "Point", "coordinates": [lon, lat]}}}},
-            {"_id": 0, "id": 1, "SoTo": 1, "SoThua": 1, "so_to": 1, "so_thua": 1, "KyHieuLoaiDat": 1,
+            {"geometry": {"$geoIntersects": {"$geometry": point}}},
+            {"_id": 0, "MaPhuongXa": 1, "id": 1, "SoTo": 1, "SoThua": 1, "so_to": 1, "so_thua": 1, "KyHieuLoaiDat": 1,
              "loai_dat": 1, "DienTich": 1, "DiaChi": 1, "allow_build": 1, "geometry": 1},
         )
+
+    async def ward_at(lon: Optional[float], lat: Optional[float]) -> Optional[str]:
+        """Commune of a point that is not on a parcel (road, canal): the closest parcel within 500 m."""
+        if lon is None or lat is None:
+            return None
+        near = await db.parcels.find_one(
+            {"geometry": {"$nearSphere": {"$geometry": {"type": "Point", "coordinates": [lon, lat]},
+                                          "$maxDistance": 500}}},
+            {"_id": 0, "MaPhuongXa": 1},
+        )
+        return str(near["MaPhuongXa"]) if near and near.get("MaPhuongXa") else None
+
+    async def backfill_wards() -> None:
+        """Cases opened before communes existed."""
+        rows = await db.cases.find({"ward_code": {"$exists": False}},
+                                   {"_id": 0, "id": 1, "longitude": 1, "latitude": 1}).to_list(200)
+        for row in rows:
+            code = await ward_at(row.get("longitude"), row.get("latitude"))
+            await db.cases.update_one({"id": row["id"]}, {"$set": {"ward_code": code}})
+
+    router.backfill_wards = backfill_wards
 
     async def open_cases_on_parcel(so_to, so_thua, exclude_id=None) -> list[dict]:
         if not (so_to and so_thua):
@@ -126,8 +188,10 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
 
     async def insert_case(doc: dict, actor: dict, step: int, label: str) -> dict:
         now = now_utc()
+        cfg = await deadlines.load(db)
+        doc.setdefault("id", str(uuid.uuid4()))
         doc.update({
-            "id": str(uuid.uuid4()),
+            "precheck_due": (flow.vn_today(now) + timedelta(days=cfg["precheck_days"])).isoformat(),
             "code": await next_code(),
             "status": "tiep_nhan",
             "step": step,
@@ -145,14 +209,21 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
             doc.setdefault("so_thua", parcel.get("so_thua") or parcel.get("SoThua"))
             doc.setdefault("loai_dat", parcel.get("loai_dat") or parcel.get("KyHieuLoaiDat"))
             doc.setdefault("parcel_id", parcel.get("id"))
+        if not doc.get("ward_code"):
+            doc["ward_code"] = (str(parcel["MaPhuongXa"]) if parcel and parcel.get("MaPhuongXa")
+                                else await ward_at(doc.get("longitude"), doc.get("latitude")))
         await db.cases.insert_one(doc)
         doc.pop("_id", None)
         return doc
 
     async def create_case_from_report(report: dict, reporter: dict) -> dict:
         photos = [p for p in ([report.get("image_base64")] + list(report.get("images") or [])) if p]
+        hamlet = report.get("reporter_type") == "hamlet"
         case = await insert_case({
-            "source": "citizen_report",
+            "id": report["case_id"],
+            "source": SOURCES["hamlet" if hamlet else "citizen"],
+            "simulated": reporter.get("email") in DEMO_EMAILS,
+            "gps_accuracy": report.get("gps_accuracy"),
             "report_id": report["id"],
             "reporter_user_id": reporter["id"],
             "reporter_name": reporter.get("full_name"),
@@ -162,10 +233,10 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
             "latitude": report.get("latitude"),
             "longitude": report.get("longitude"),
             "report_category": report.get("violation_type"),
-            "photos": photos[:6],
+            "photos": photos,
         }, reporter, 1, flow.STEPS[1])
-        await db.reports.update_one({"id": report["id"]}, {"$set": {"case_id": case["id"]}})
-        await notify(await admin_ids(), "Phản ánh mới cần tiền kiểm",
+        await notify(await admin_ids(),
+                     "Ấp báo tin, ưu tiên tiền kiểm" if hamlet else "Phản ánh mới cần tiền kiểm",
                      f"{case['code']}: {case['title']}", case)
         return case
 
@@ -191,6 +262,7 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
     # ---------------- Catalog & reference ----------------
     @router.get("/violation-catalog")
     async def violation_catalog(user=Depends(get_current_user)):
+        cfg = await deadlines.load(db)
         return {
             "violations": flow.catalog_public(),
             "work_types": flow.WORK_TYPES,
@@ -203,8 +275,12 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
             "actions": {k: {"label": v["label"], "step": v["step"]} for k, v in flow.ACTIONS.items()},
             "ai_rule_suggestion": flow.AI_RULE_SUGGESTION,
             "authority_limit": {"to_chuc": flow.authority_limit("to_chuc"), "ca_nhan": flow.authority_limit("ca_nhan")},
-            "permit_days": {"house": flow.PERMIT_DAYS_HOUSE, "project": flow.PERMIT_DAYS_PROJECT,
-                            "check": flow.PERMIT_CHECK_DAYS, "demolish": flow.DEMOLISH_DAYS},
+            "permit_days": {"house": cfg["permit_days_house"], "project": cfg["permit_days_project"],
+                            "check": cfg["permit_check_days"], "demolish": cfg["demolish_days"]},
+            "deadlines": cfg,
+            "remind_methods": flow.REMIND_METHODS,
+            "close_reasons": flow.CLOSE_REASONS,
+            "file_kinds": FILE_KINDS,
             "legal_note": flow.LEGAL_NOTE,
         }
 
@@ -226,9 +302,22 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
         return {"items": rows, "total_in_db": total}
 
     @router.get("/cases/officers")
-    async def list_officers(staff=Depends(require_admin)):
-        rows = await db.users.find({"role": "manager"}, {"_id": 0, "id": 1, "full_name": 1, "phone": 1}).to_list(500)
-        return rows
+    async def list_officers(case_id: Optional[str] = None, staff=Depends(require_admin)):
+        """Officers who can work. With case_id: only those in charge of the commune of that case."""
+        q: dict = {"role": "manager", "locked": {"$ne": True}}
+        if case_id:
+            case = await db.cases.find_one({"id": case_id}, {"_id": 0, "ward_code": 1})
+            if (case or {}).get("ward_code"):
+                q["wards"] = case["ward_code"]
+        return await db.users.find(q, {"_id": 0, "id": 1, "full_name": 1, "phone": 1, "wards": 1}).to_list(500)
+
+    async def check_officer(officer_id: str, case: dict) -> dict:
+        officer = await db.users.find_one({"id": officer_id, "role": "manager", "locked": {"$ne": True}}, {"_id": 0})
+        if not officer:
+            raise HTTPException(status_code=400, detail="Cán bộ khu vực không hợp lệ hoặc đã bị khóa")
+        if case.get("ward_code") and case["ward_code"] not in (officer.get("wards") or []):
+            raise HTTPException(status_code=400, detail="Cán bộ này không phụ trách xã/phường của hồ sơ")
+        return officer
 
     # ---------------- Cases ----------------
     @router.get("/cases")
@@ -236,6 +325,8 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
         status: Optional[str] = None,
         phase: Optional[int] = None,
         violation_code: Optional[str] = None,
+        source: Optional[str] = None,
+        ward: Optional[str] = None,
         overdue: bool = False,
         role_view: Optional[str] = Query(None, description="citizen: my reports | violator: decisions about me"),
         user=Depends(get_current_user),
@@ -257,22 +348,62 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
             q["phase"] = phase
         if violation_code:
             q["violation_code"] = violation_code
+        if source:
+            q["source"] = source
+        if ward:
+            q["ward_code"] = ward
         rows = await db.cases.find(q, LIST_PROJECTION).sort("updated_at", -1).to_list(1000)
-        today = now_utc().date()
-        out = [_case_view(r, user, today) for r in rows]
+        day, cfg = today(), await deadlines.load(db)
+        out = [_case_view(r, user, day, cfg) for r in rows]
         if overdue:
             out = [r for r in out if r.get("overdue")]
         if role in STAFF_ROLES:
             for r in out:
                 r.pop("timeline", None)
+            await add_ward_names(out)
+            # Tin từ ấp được lọc trước
+            out.sort(key=lambda r: not (r["status"] == "tiep_nhan" and r.get("source") == "hamlet_report"))
         return out
+
+    @router.get("/cases/map")
+    async def cases_map(request: Request, user=Depends(get_current_user)):
+        """Red dots: open cases. Admin sees all, officers their own, citizens only what they reported."""
+        q: dict = {"status": {"$nin": FINAL_STATUSES}, "latitude": {"$ne": None}, "longitude": {"$ne": None}}
+        role = user.get("role")
+        if role == "manager":
+            q["assignment.officer_id"] = user["id"]
+        elif role != "admin":
+            q["reporter_user_id"] = user["id"]
+        rows = await db.cases.find(q, {
+            "_id": 0, "timeline": 0, "geometry": 0, "inspection": 0, "remediation": 0, "files": 0,
+        }).sort("created_at", -1).to_list(2000)
+        staff, day = role in STAFF_ROLES, today()
+        if staff:
+            await add_ward_names(rows)
+        out = []
+        for c in rows:
+            info = flow.STATUSES[c["status"]]
+            # Old cases keep whole images inline: too heavy for a map answer
+            small = [p for p in c.get("photos") or [] if not p.startswith("data:")]
+            item = {
+                "id": c["id"], "code": c["code"], "title": c["title"], "address": c.get("address"),
+                "source": c.get("source"), "latitude": c["latitude"], "longitude": c["longitude"],
+                "status": c["status"], "status_label": info.label if staff else info.citizen_label,
+                "created_at": c["created_at"], "photos": small, "simulated": bool(c.get("simulated")),
+            }
+            if staff:
+                item.update({"aerial_photos": c.get("aerial_photos") or [], "ward_name": c.get("ward_name"),
+                             "overdue": flow.is_overdue(c, day)})
+            out.append(item)
+        return store.hydrate(out, api_base(request))
 
     @router.get("/cases/stats")
     async def case_stats(staff=Depends(require_staff)):
         q = {} if staff["role"] == "admin" else {"assignment.officer_id": staff["id"]}
         rows = await db.cases.find(q, {"_id": 0, "status": 1, "phase": 1, "violation_code": 1, "assignment": 1,
-                                      "decision": 1, "permit_track": 1, "reinspection": 1}).to_list(5000)
-        today = now_utc().date()
+                                      "decision": 1, "permit_track": 1, "reinspection": 1, "precheck_due": 1,
+                                      "decision_due": 1, "commitments.due_date": 1}).to_list(5000)
+        day = today()
         by_status: dict[str, int] = {}
         by_phase: dict[str, int] = {}
         by_code: dict[str, int] = {}
@@ -282,16 +413,16 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
             by_phase[str(r.get("phase"))] = by_phase.get(str(r.get("phase")), 0) + 1
             if r.get("violation_code"):
                 by_code[r["violation_code"]] = by_code.get(r["violation_code"], 0) + 1
-            if flow.is_overdue(r, today):
+            if flow.is_overdue(r, day):
                 overdue += 1
         open_count = sum(n for s, n in by_status.items() if not flow.STATUSES[s].final)
         return {"total": len(rows), "open": open_count, "overdue": overdue,
                 "by_status": by_status, "by_phase": by_phase, "by_code": by_code}
 
     @router.get("/cases/{case_id}")
-    async def get_case(case_id: str, user=Depends(get_current_user)):
+    async def get_case(case_id: str, request: Request, user=Depends(get_current_user)):
         case = await load_case(case_id, user)
-        return _case_view(case, user, now_utc().date())
+        return await view(case, user, request)
 
     @router.get("/cases/{case_id}/precheck-context")
     async def precheck_context(case_id: str, staff=Depends(require_staff)):
@@ -349,14 +480,14 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
         }
 
     @router.post("/cases/from-violation/{violation_id}")
-    async def open_case_from_violation(violation_id: str, staff=Depends(require_admin)):
+    async def open_case_from_violation(violation_id: str, request: Request, staff=Depends(require_admin)):
         v = await db.violations.find_one({"id": violation_id}, {"_id": 0})
         if not v:
             raise HTTPException(status_code=404, detail="Không tìm thấy nghi vấn")
         if v.get("case_id"):
             existing = await db.cases.find_one({"id": v["case_id"]}, {"_id": 0})
             if existing:
-                return _case_view(existing, staff, now_utc().date())
+                return await view(existing, staff, request)
         has_permit = False
         so_to = v.get("so_to") or v.get("SoTo")
         so_thua = v.get("so_thua") or v.get("SoThua")
@@ -378,39 +509,47 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
             "loai_dat": v.get("loai_dat") or v.get("KyHieuLoaiDat"),
             "area_m2": v.get("area_m2"),
             "geometry": v.get("geometry"),
-            "photos": [v["thumbnail_url"]] if v.get("thumbnail_url") else [],
+            "ward_code": str(v["MaPhuongXa"]) if v.get("MaPhuongXa") else None,
+            "photos": [],
+            "aerial_photos": [{"id": uuid.uuid4().hex, "image": v["thumbnail_url"], "note": "Ảnh từ đợt bay",
+                               "sample": False, "by_name": "AI", "at": now_utc()}] if v.get("thumbnail_url") else [],
         }, staff, 2, flow.STEPS[2])
         await db.violations.update_one({"id": violation_id}, {"$set": {"case_id": case["id"], "updated_at": now_utc()}})
-        return _case_view(case, staff, now_utc().date())
+        return await view(case, staff, request)
 
     @router.post("/cases/{case_id}/actions/{action}")
-    async def run_action(case_id: str, action: str, payload: dict[str, Any] = Body(default={}),
+    async def run_action(case_id: str, action: str, request: Request, payload: dict[str, Any] = Body(default={}),
                          user=Depends(get_current_user)):
         case = await load_case(case_id, user)
-        if action == "assign" and payload.get("officer_id"):
-            officer = await db.users.find_one({"id": payload["officer_id"], "role": "manager"}, {"_id": 0})
-            if not officer:
-                raise HTTPException(status_code=400, detail="Cán bộ xử lý không hợp lệ")
-            payload["officer_name"] = officer["full_name"]
-        if action == "request_reinspection" and payload.get("officer_id"):
-            officer = await db.users.find_one({"id": payload["officer_id"], "role": "manager"}, {"_id": 0})
-            if not officer:
-                raise HTTPException(status_code=400, detail="Cán bộ xử lý không hợp lệ")
-            payload["officer_name"] = officer["full_name"]
+        if user.get("role") == "admin" and payload.get("officer_id") and action in (
+                "assign", "reassign", "request_reinspection"):
+            payload["officer_name"] = (await check_officer(payload["officer_id"], case))["full_name"]
+        else:
+            payload.pop("officer_id", None)
+        now = now_utc()
         try:
-            sets, entry = flow.apply_action(case, action, payload, user, now_utc())
+            check_payload(payload)
+            sets, entry = flow.apply_action(case, action, payload, user, now, await deadlines.load(db))
+        except PhotoError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
         except flow.FlowError as exc:
             raise HTTPException(status_code=exc.status_code, detail=str(exc))
+        sets = await store.externalize(case_id, sets, now)
 
         if action == "submit_record":
             phone = _digits((sets.get("violator") or {}).get("phone"))
             if phone:
-                users = await db.users.find({"role": "citizen", "phone": {"$ne": None}},
+                users = await db.users.find({"role": "citizen", "phone": {"$ne": None}, "locked": {"$ne": True}},
                                             {"_id": 0, "id": 1, "phone": 1}).to_list(5000)
                 match = next((u for u in users if _digits(u.get("phone")) == phone), None)
                 sets["violator_user_id"] = match["id"] if match else None
 
-        await db.cases.update_one({"id": case_id}, {"$set": sets, "$push": {"timeline": entry}})
+        # Two people (or a double tap) must not run the same step twice
+        done = await db.cases.update_one(
+            {"id": case_id, "status": case["status"], "updated_at": case["updated_at"]},
+            {"$set": sets, "$push": {"timeline": entry}})
+        if not done.matched_count:
+            raise HTTPException(status_code=409, detail="Hồ sơ vừa được người khác cập nhật. Vui lòng tải lại.")
         updated = await db.cases.find_one({"id": case_id}, {"_id": 0})
 
         if updated.get("report_id"):
@@ -430,25 +569,40 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
         reporter_id = updated.get("reporter_user_id")
         code = updated["code"]
         admins = await admin_ids()
+        proposed = updated["status"] == "de_xuat_cuong_che"
+        closed_early = updated["status"] in ("khong_vi_pham", "da_dong")
         messages = {
             "precheck": ([reporter_id] if updated["status"] == "khong_vi_pham" else [],
                          "Kết quả tiền kiểm", f"{code}: không phát hiện vi phạm, hồ sơ đã đóng."),
             "assign": ([officer_id], "Bạn được giao kiểm tra thực địa",
                        f"{code}: hạn {_vn_date((updated.get('assignment') or {}).get('due_date'))}."),
             "accept": ([reporter_id], "Đang kiểm tra thực địa", f"{code}: cán bộ đã đến hiện trường."),
-            "submit_record": (admins, "Biên bản hiện trường chờ ra quyết định", f"{code}: đã lập biên bản."),
+            "reassign": ([officer_id, (case.get("assignment") or {}).get("officer_id")], "Đổi cán bộ phụ trách",
+                         f"{code}: {entry.get('note') or ''}"),
+            "no_violation": (admins + [reporter_id], "Kết quả kiểm tra thực địa",
+                             f"{code}: không phát hiện vi phạm, hồ sơ đã đóng."),
+            "commit": (admins, "Hộ dân cam kết tự tháo dỡ", f"{code}: {entry.get('note') or ''}."),
+            "recheck": (admins + ([reporter_id] if closed_early else []), "Kết quả kiểm tra lại cam kết",
+                        f"{code}: đã tháo dỡ, hồ sơ đã đóng." if closed_early else f"{code}: {entry.get('note') or ''}."),
+            "submit_record": (admins, "Biên bản vi phạm chờ ra quyết định", f"{code}: đã lập biên bản."),
             "return_record": ([officer_id], "Biên bản cần bổ sung", f"{code}: {entry.get('note') or ''}"),
             "decide": ([violator_id], "Quyết định xử phạt vi phạm hành chính",
                        f"{code}: số {(updated.get('decision') or {}).get('decision_no')}. Vui lòng xem chi tiết và thực hiện."),
-            "report_continuing": (admins, "Phát hiện tiếp tục thi công sau biên bản", f"{code}: cần xử lý theo Case 5."),
+            "redecide": ([violator_id, officer_id], "Quyết định xử phạt mới",
+                         f"{code}: số {(updated.get('decision') or {}).get('decision_no')} do tiếp tục thi công."),
+            "confirm_fine": ([violator_id], "Đã xác nhận nộp phạt", f"{code}: {entry.get('note') or ''}."),
+            "record_enforcement": ([officer_id, violator_id], "Đã thi hành cưỡng chế", f"{code}: {entry.get('note') or ''}"),
+            "report_continuing": (admins, "Phát hiện tiếp tục thi công sau biên bản",
+                                  f"{code}: có thể lập quyết định mới." if updated.get("decision")
+                                  else f"{code}: cần xử lý theo khoản 11 Điều 25."),
             "submit_permit": ([officer_id] + admins, "Kiểm tra hiện trạng sau khi có giấy phép",
-                              f"{code}: kiểm tra trong {flow.PERMIT_CHECK_DAYS} ngày."),
+                              f"{code}: hạn {_vn_date((updated.get('reinspection') or {}).get('due_date'))}."),
             "permit_expired": ([violator_id], "Buộc phá dỡ công trình vi phạm",
-                               f"{code}: tự phá dỡ trong {flow.DEMOLISH_DAYS} ngày."),
+                               f"{code}: tự phá dỡ trước {_vn_date((updated.get('decision') or {}).get('remedy_deadline'))}."),
             "report_remediation": (admins, "Có báo cáo khắc phục mới", f"{code}: chờ yêu cầu hậu kiểm."),
             "request_reinspection": ([officer_id], "Yêu cầu hậu kiểm thực địa",
                                      f"{code}: hạn {_vn_date((updated.get('reinspection') or {}).get('due_date'))}."),
-            "reinspect": (admins + ([violator_id] if updated["status"] == "cho_khac_phuc" else []),
+            "reinspect": (admins + [violator_id],
                           "Kết quả hậu kiểm",
                           f"{code}: {'đạt' if updated['status'] == 'hau_kiem_dat' else 'không đạt, cần tiếp tục khắc phục'}."),
             "close": ([reporter_id, violator_id], "Hồ sơ đã đóng", f"{code}: vụ việc đã xử lý xong."),
@@ -456,9 +610,117 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
         if action in messages:
             targets, title, body = messages[action]
             await notify([t for t in targets if t and t != user.get("id")], title, body, updated)
+        if proposed and not (case["status"] == "de_xuat_cuong_che"):
+            await notify(admins, "Đề xuất cưỡng chế", f"{code}: {updated['enforcement']['reason']}.", updated,
+                         channels=("in_app", "email"))
         if action == "decide" and reporter_id:
             await notify([reporter_id], "Phản ánh đang được xử lý", f"{code}: đã ban hành quyết định xử lý.", updated)
 
-        return _case_view(updated, user, now_utc().date())
+        return await view(updated, user, request)
+
+    # ---------------- Ảnh bay chụp, tệp hồ sơ ----------------
+    @router.get("/case-photos/{photo_id}")
+    async def case_photo(photo_id: str, exp: int, sig: str):
+        """No token here so <img> can load it: the signed, expiring link is the permission."""
+        found = await store.read(photo_id, exp, sig)
+        if not found:
+            raise HTTPException(status_code=404, detail="Ảnh không tồn tại hoặc liên kết đã hết hạn")
+        mime, body = found
+        return Response(body, media_type=mime, headers={
+            "Cache-Control": "private, max-age=43200", "X-Content-Type-Options": "nosniff"})
+
+    async def put_file(case_id: str, data: str, mimes) -> str:
+        try:
+            return await store.put(case_id, data, now_utc(), mimes)
+        except PhotoError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @router.post("/cases/{case_id}/aerial-photos")
+    async def add_aerial_photo(case_id: str, payload: AerialPhoto, request: Request, admin=Depends(require_admin)):
+        case = await load_case(case_id, admin)
+        if len(case.get("aerial_photos") or []) >= MAX_AERIAL:
+            raise HTTPException(status_code=400, detail=f"Tối đa {MAX_AERIAL} ảnh bay chụp.")
+        data = samples.aerial() if payload.use_sample else payload.image
+        if not data:
+            raise HTTPException(status_code=400, detail="Chưa chọn ảnh bay chụp.")
+        ref = await put_file(case_id, data, ("image/jpeg", "image/png", "image/webp"))
+        note = "Ảnh mẫu" if payload.use_sample else (payload.note or "").strip() or None
+        await db.cases.update_one({"id": case_id}, {"$push": {"aerial_photos": {
+            "id": uuid.uuid4().hex, "image": ref, "note": note, "sample": payload.use_sample,
+            "taken_on": payload.taken_on, "by_name": admin["full_name"], "at": now_utc()}}})
+        return await view(await load_case(case_id, admin), admin, request)
+
+    @router.delete("/cases/{case_id}/aerial-photos/{photo_id}")
+    async def remove_aerial_photo(case_id: str, photo_id: str, request: Request, admin=Depends(require_admin)):
+        case = await load_case(case_id, admin)
+        item = next((p for p in case.get("aerial_photos") or [] if p["id"] == photo_id), None)
+        if not item:
+            raise HTTPException(status_code=404, detail="Không tìm thấy ảnh")
+        await db.cases.update_one({"id": case_id}, {"$pull": {"aerial_photos": {"id": photo_id}}})
+        if str(item["image"]).startswith(REF):
+            await db.case_photos.delete_one({"id": item["image"][len(REF):]})
+        return await view(await load_case(case_id, admin), admin, request)
+
+    @router.post("/cases/{case_id}/files")
+    async def add_file(case_id: str, payload: CaseFile, request: Request, staff=Depends(require_staff)):
+        case = await load_case(case_id, staff)
+        if payload.kind not in FILE_KINDS:
+            raise HTTPException(status_code=400, detail="Loại tệp không hợp lệ.")
+        if len(case.get("files") or []) >= MAX_FILES:
+            raise HTTPException(status_code=400, detail=f"Tối đa {MAX_FILES} tệp mỗi hồ sơ.")
+        ref = await put_file(case_id, payload.data, FILE_MIMES)
+        await db.cases.update_one({"id": case_id}, {"$push": {"files": {
+            "id": uuid.uuid4().hex, "url": ref, "name": payload.name.strip()[:150] or "Tệp", "kind": payload.kind,
+            "by_name": staff["full_name"], "at": now_utc()}}})
+        return await view(await load_case(case_id, staff), staff, request)
+
+    # ---------------- Dữ liệu giả lập ----------------
+    @router.post("/admin/simulation")
+    async def create_simulation(admin=Depends(require_admin)):
+        """Two sample violations on the map: one reported by a citizen, one found by a flight."""
+        parcels = await db.parcels.aggregate([
+            {"$match": {"cx": {"$ne": None}, "MaPhuongXa": {"$nin": [None, ""]}}}, {"$sample": {"size": 1}},
+        ]).to_list(1)
+        if not parcels:
+            raise HTTPException(status_code=400, detail="Chưa có dữ liệu thửa đất để đặt điểm giả lập.")
+        first = parcels[0]
+        near = await db.parcels.find_one({"MaPhuongXa": first["MaPhuongXa"], "id": {"$ne": first["id"]},
+                                          "cx": {"$ne": None}}, {"_id": 0}) or first
+        citizen = await db.users.find_one({"email": "citizen@quyhoach.vn", "role": "citizen"}, {"_id": 0}) or admin
+        now, cid, aid = now_utc(), str(uuid.uuid4()), str(uuid.uuid4())
+        report = {
+            "id": str(uuid.uuid4()), "case_id": cid, "user_id": citizen["id"], "user_name": citizen["full_name"],
+            "title": "[Giả lập] Nhà tiền chế dựng trên đất nông nghiệp",
+            "description": "Dữ liệu giả lập: người dân chụp và gửi từ điện thoại.",
+            "address": "Điểm giả lập từ điện thoại người dân", "latitude": first["cy"], "longitude": first["cx"],
+            "gps_accuracy": 8.0, "reporter_type": "citizen", "violation_type": "construction", "status": "received",
+            "image_base64": None, "images": [await store.put(cid, samples.ground(), now)],
+            "admin_response": None, "implementer_notes": None, "handled_by": None,
+            "simulated": True, "created_at": now, "updated_at": now,
+        }
+        await db.reports.insert_one(dict(report))
+        one = await create_case_from_report(report, {**citizen, "email": "citizen@quyhoach.vn"})
+        two = await insert_case({
+            "id": aid, "source": "aerial", "simulated": True,
+            "title": "[Giả lập] Công trình mới phát hiện từ ảnh bay chụp",
+            "description": "Dữ liệu giả lập: ảnh bay chụp là ảnh mẫu.", "address": "Điểm giả lập từ ảnh bay chụp",
+            "latitude": near["cy"], "longitude": near["cx"], "photos": [],
+            "aerial_photos": [{"id": uuid.uuid4().hex, "image": await store.put(aid, samples.aerial(), now),
+                               "note": "Ảnh mẫu", "sample": True, "by_name": admin["full_name"], "at": now}],
+        }, admin, 2, flow.STEPS[2])
+        return {"created": [{"id": c["id"], "code": c["code"]} for c in (one, two)]}
+
+    @router.delete("/admin/simulation")
+    async def delete_simulation(_admin=Depends(require_admin)):
+        """Remove simulated cases only (created above, or sent by a demo account)."""
+        rows = await db.cases.find({"simulated": True}, {"_id": 0, "id": 1, "report_id": 1}).to_list(2000)
+        ids = [r["id"] for r in rows]
+        reports = [r["report_id"] for r in rows if r.get("report_id")]
+        await db.notifications.delete_many({"$or": [{"related_case_id": {"$in": ids}},
+                                                    {"related_report_id": {"$in": reports}}]})
+        await db.case_photos.delete_many({"case_id": {"$in": ids}})
+        await db.reports.delete_many({"id": {"$in": reports}})
+        await db.cases.delete_many({"id": {"$in": ids}, "simulated": True})
+        return {"deleted": len(ids)}
 
     return router

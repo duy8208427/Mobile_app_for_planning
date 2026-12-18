@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { useRouter } from "expo-router";
 import { colors, spacing } from "../theme";
-import { FINAL_STATUSES, caseDetailHref, deadlineText, formatDate } from "../cases";
+import { FINAL_STATUSES, SECONDARY_ACTIONS, caseDetailHref, deadlineText, formatDate } from "../cases";
 
 export type CaseListItem = {
   id: string;
@@ -19,6 +19,7 @@ export type CaseListItem = {
   overdue?: boolean;
   assignment?: { officer_name?: string; due_date?: string } | null;
   available_actions?: string[];
+  commitment_count?: number;
   updated_at?: string;
 };
 
@@ -37,7 +38,7 @@ export function sortByDeadline(items: CaseListItem[]): CaseListItem[] {
 export default function CaseRow({ item, citizenView, showOfficer }: { item: CaseListItem; citizenView?: boolean; showOfficer?: boolean }) {
   const router = useRouter();
   const final = FINAL_STATUSES.includes(item.status);
-  const needsMe = !!item.available_actions?.length;
+  const needsMe = !!item.available_actions?.some((a) => !SECONDARY_ACTIONS.includes(a));
   return (
     <TouchableOpacity
       testID={`case-row-${item.id}`}
@@ -66,6 +67,7 @@ export default function CaseRow({ item, citizenView, showOfficer }: { item: Case
         <View style={[styles.badge, final && { backgroundColor: "#DCFCE7" }]}>
           <Text style={[styles.badgeText, final && { color: "#166534" }]}>
             {citizenView ? item.citizen_status_label || item.status_label : item.status_label}
+            {item.status === "dang_cam_ket" && item.commitment_count ? ` (lần ${item.commitment_count})` : ""}
           </Text>
         </View>
         {item.overdue && !citizenView ? (

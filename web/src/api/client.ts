@@ -2,10 +2,12 @@ import type {
   CaseAction,
   CaseDetail,
   CaseOfficer,
+  CasePoint,
   CaseStats,
   CaseSummary,
   PrecheckContext,
   ViolationCatalog,
+  Ward,
 } from "./types";
 
 const PRODUCTION_API_ORIGIN = "https://quyhoach-api.vercel.app";
@@ -97,11 +99,17 @@ export async function api<T>(
       railwayDown
         ? "Máy chủ API đang tắt hoặc không tìm thấy. Liên hệ quản trị để bật lại backend."
         : typeof data === "object" && data !== null && "detail" in data
-        ? String((data as { detail: unknown }).detail)
+        ? detailText((data as { detail: unknown }).detail)
         : `Lỗi ${res.status}`;
     throw new Error(detail);
   }
   return data as T;
+}
+
+/** FastAPI trả danh sách lỗi khi dữ liệu gửi lên sai kiểu. */
+function detailText(detail: unknown): string {
+  if (typeof detail === "string") return detail;
+  return "Dữ liệu nhập chưa hợp lệ. Vui lòng kiểm tra lại.";
 }
 
 export async function uploadFile<T>(path: string, file: File): Promise<T> {
@@ -129,6 +137,11 @@ export async function uploadFile<T>(path: string, file: File): Promise<T> {
 
 let catalogPromise: Promise<ViolationCatalog> | null = null;
 
+/** Gọi sau khi đổi cấu hình thời hạn. */
+export function resetCatalog(): void {
+  catalogPromise = null;
+}
+
 /** Danh mục vi phạm ít thay đổi — cache trong phiên. */
 export function fetchCatalog(): Promise<ViolationCatalog> {
   if (!catalogPromise) {
@@ -145,6 +158,8 @@ export interface CaseFilters {
   phase?: string | number;
   violation_code?: string;
   overdue?: boolean;
+  source?: string;
+  ward?: string;
 }
 
 export function fetchCases(filters: CaseFilters = {}): Promise<CaseSummary[]> {
@@ -152,13 +167,18 @@ export function fetchCases(filters: CaseFilters = {}): Promise<CaseSummary[]> {
   if (filters.status) qs.set("status", filters.status);
   if (filters.phase) qs.set("phase", String(filters.phase));
   if (filters.violation_code) qs.set("violation_code", filters.violation_code);
+  if (filters.source) qs.set("source", filters.source);
+  if (filters.ward) qs.set("ward", filters.ward);
   if (filters.overdue) qs.set("overdue", "true");
   const q = qs.toString();
   return api<CaseSummary[]>(`/cases${q ? `?${q}` : ""}`);
 }
 
 export const fetchCaseStats = () => api<CaseStats>("/cases/stats");
-export const fetchOfficers = () => api<CaseOfficer[]>("/cases/officers");
+export const fetchOfficers = (caseId?: string) =>
+  api<CaseOfficer[]>(`/cases/officers${caseId ? `?case_id=${encodeURIComponent(caseId)}` : ""}`);
+export const fetchCasePoints = () => api<CasePoint[]>("/cases/map");
+export const fetchWards = () => api<Ward[]>("/wards");
 export const fetchCase = (id: string) => api<CaseDetail>(`/cases/${id}`);
 export const fetchPrecheckContext = (id: string) =>
   api<PrecheckContext>(`/cases/${id}/precheck-context`);

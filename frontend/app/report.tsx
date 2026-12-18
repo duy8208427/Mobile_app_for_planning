@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -6,7 +6,6 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
-  Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -25,7 +24,10 @@ export default function ReportScreen() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [address, setAddress] = useState("");
-  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [coords, setCoords] = useState<{ lat: number; lng: number; accuracy: number | null } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [gpsError, setGpsError] = useState("");
+  const [reporterType, setReporterType] = useState<"citizen" | "hamlet">("citizen");
   const [photos, setPhotos] = useState<string[]>([]);
   const [violationType, setViolationType] = useState("construction");
   const [submitting, setSubmitting] = useState(false);
@@ -37,23 +39,35 @@ export default function ReportScreen() {
     { id: "other", label: "Khác" },
   ];
 
-  const getLocation = async () => {
+  // Tọa độ phải lấy từ điện thoại tại điểm báo cáo, không cho nhập tay.
+  const getLocation = useCallback(async () => {
+    setLocating(true);
+    setGpsError("");
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== "granted") {
-        Alert.alert("Cần quyền", "Cho phép truy cập vị trí");
+        setGpsError("Chưa được phép dùng vị trí. Hãy bật quyền vị trí cho ứng dụng rồi bấm lấy lại tọa độ.");
         return;
       }
-      const loc = await Location.getCurrentPositionAsync({});
-      setCoords({ lat: loc.coords.latitude, lng: loc.coords.longitude });
-    } catch (e) {
-      Alert.alert("Lỗi", "Không thể lấy vị trí");
+      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      setCoords({ lat: loc.coords.latitude, lng: loc.coords.longitude, accuracy: loc.coords.accuracy ?? null });
+    } catch {
+      setGpsError("Không lấy được tọa độ. Hãy bật định vị, ra chỗ thoáng rồi bấm lấy lại.");
+    } finally {
+      setLocating(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    getLocation();
+  }, [getLocation]);
 
   const onSubmit = async () => {
     if (!title || !description || !address) {
       return notify("Thiếu thông tin", "Vui lòng nhập tiêu đề, mô tả và địa chỉ");
+    }
+    if (!coords) {
+      return notify("Thiếu tọa độ", "Phải lấy tọa độ GPS của điện thoại tại điểm sai phạm rồi mới gửi được.");
     }
     setSubmitting(true);
     try {
@@ -63,8 +77,10 @@ export default function ReportScreen() {
           title,
           description,
           address,
-          latitude: coords?.lat,
-          longitude: coords?.lng,
+          latitude: coords.lat,
+          longitude: coords.lng,
+          gps_accuracy: coords.accuracy,
+          reporter_type: reporterType,
           image_base64: photos[0] || null,
           images: photos.slice(1),
           violation_type: violationType,
@@ -94,6 +110,25 @@ export default function ReportScreen() {
       </View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}>
+          <Text style={styles.label}>NGƯỜI PHẢN ÁNH</Text>
+          <View style={styles.typeRow}>
+            {(
+              [
+                { id: "citizen", label: "Người dân" },
+                { id: "hamlet", label: "Ấp" },
+              ] as const
+            ).map((t) => (
+              <TouchableOpacity
+                key={t.id}
+                testID={`reporter-${t.id}`}
+                style={[styles.typeChip, reporterType === t.id && styles.typeChipActive]}
+                onPress={() => setReporterType(t.id)}
+              >
+                <Text style={[styles.typeText, reporterType === t.id && { color: "#fff" }]}>{t.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
           <Text style={styles.label}>TIÊU ĐỀ</Text>
           <TextInput
             testID="report-title-input"
@@ -130,14 +165,29 @@ export default function ReportScreen() {
             placeholderTextColor={colors.textMuted}
           />
 
-          <TouchableOpacity testID="get-location-btn" style={styles.gpsBtn} onPress={getLocation}>
-            <Ionicons name="locate" size={18} color={colors.primary} />
-            <Text style={styles.gpsText}>
-              {coords
-                ? `Tọa độ: ${coords.lat.toFixed(5)}°, ${coords.lng.toFixed(5)}°`
-                : "Lấy tọa độ GPS hiện tại"}
+          <Text style={styles.label}>TỌA ĐỘ ĐIỂM SAI PHẠM (BẮT BUỘC)</Text>
+          <TouchableOpacity testID="get-location-btn" style={styles.gpsBtn} onPress={getLocation} disabled={locating}>
+            {locating ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <Ionicons name="locate" size={18} color={colors.primary} />
+            )}
+            <Text style={styles.gpsText} testID="gps-text">
+              {locating
+                ? "Đang lấy tọa độ GPS..."
+                : coords
+                  ? `${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}${
+                      coords.accuracy != null ? ` (sai số ${Math.round(coords.accuracy)} m)` : ""
+                    } · Lấy lại`
+                  : "Lấy tọa độ GPS hiện tại"}
             </Text>
           </TouchableOpacity>
+          <Text style={[styles.gpsHint, !!gpsError && { color: colors.alert }]}>
+            {gpsError ||
+              (coords?.accuracy != null && coords.accuracy > 100
+                ? "Sai số còn lớn. Hãy dùng điện thoại, đứng tại điểm sai phạm, ra chỗ thoáng rồi bấm lấy lại."
+                : "Hãy đứng tại điểm sai phạm khi lấy tọa độ. Vị trí này sẽ hiện chấm đỏ trên bản đồ của cán bộ.")}
+          </Text>
 
           <PhotoPicker
             label="HÌNH ẢNH HIỆN TRẠNG (TỐI ĐA 5)"
@@ -217,6 +267,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   gpsText: { color: colors.text, fontSize: 13 },
+  gpsHint: { color: colors.textMuted, fontSize: 12, marginTop: 4, lineHeight: 17 },
   submit: {
     marginTop: spacing.lg,
     backgroundColor: colors.primary,

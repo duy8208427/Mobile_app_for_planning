@@ -87,7 +87,7 @@ export function ViolationsPage() {
     <div className="flex flex-1 flex-col overflow-auto p-6">
       <h1 className="text-2xl font-bold">Nghi vấn nhà xây trái phép</h1>
       <p className="mt-1 text-sm text-text-muted">
-        AI chỉ gợi ý. Cán bộ Quản lý mở hồ sơ tiền kiểm hoặc xác nhận trước khi công dân thấy trên bản đồ.
+        AI chỉ gợi ý. Admin mở hồ sơ tiền kiểm để xử lý; người dân không thấy các nghi vấn này.
         {missionId ? ` Đợt bay: ${missionId.slice(0, 8)}…` : ""}
       </p>
       <div className="mt-4 flex gap-2">

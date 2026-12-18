@@ -8,6 +8,7 @@ import {
   Platform,
   Alert,
   ScrollView,
+  TextInput,
 } from "react-native";
 import { Link, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -24,12 +25,12 @@ const ACCOUNTS = [
   {
     email: "manager@quyhoach.vn",
     password: "Manager@123",
-    label: "Phạm Văn Thực — Cán bộ Xử lý",
+    label: "Phạm Văn Thực — Cán bộ khu vực",
   },
   {
     email: "admin@quyhoach.vn",
     password: "Admin@123",
-    label: "Trần Văn Quản — Cán bộ Quản lý",
+    label: "Trần Văn Quản — Admin",
   },
 ] as const;
 
@@ -46,14 +47,21 @@ export default function Login() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [other, setOther] = useState(false);
+  const [typedEmail, setTypedEmail] = useState("");
+  const [typedPassword, setTypedPassword] = useState("");
 
   const selected = ACCOUNTS.find((a) => a.email === email) ?? ACCOUNTS[0];
 
   const onSubmit = async () => {
     setError("");
+    if (other && (!typedEmail.trim() || !typedPassword)) {
+      setError("Nhập email và mật khẩu.");
+      return;
+    }
     setLoading(true);
     try {
-      await login(selected.email, selected.password);
+      await login(other ? typedEmail.trim() : selected.email, other ? typedPassword : selected.password);
       router.replace("/(tabs)");
     } catch (e: any) {
       const msg = e.message || "Vui lòng thử lại";
@@ -79,6 +87,32 @@ export default function Login() {
 
           <View style={styles.formCard}>
             <Text style={styles.label}>TÀI KHOẢN</Text>
+            {other ? (
+              <>
+                <TextInput
+                  testID="login-other-email"
+                  style={styles.input}
+                  value={typedEmail}
+                  onChangeText={setTypedEmail}
+                  placeholder="Email"
+                  placeholderTextColor={colors.textMuted}
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  keyboardType="email-address"
+                />
+                <TextInput
+                  testID="login-other-password"
+                  style={styles.input}
+                  value={typedPassword}
+                  onChangeText={setTypedPassword}
+                  placeholder="Mật khẩu"
+                  placeholderTextColor={colors.textMuted}
+                  autoComplete="current-password"
+                  secureTextEntry
+                  onSubmitEditing={onSubmit}
+                />
+              </>
+            ) : (
             <TouchableOpacity
               testID="login-email-input"
               style={styles.select}
@@ -91,7 +125,8 @@ export default function Login() {
               </View>
               <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.textMuted} />
             </TouchableOpacity>
-            {open
+            )}
+            {open && !other
               ? ACCOUNTS.map((acc) => (
                   <TouchableOpacity
                     key={acc.email}
@@ -123,6 +158,16 @@ export default function Login() {
               disabled={loading}
             >
               <Text style={styles.btnText}>{loading ? "Đang xử lý..." : "Đăng nhập"}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              testID="login-toggle-other"
+              style={styles.otherBtn}
+              onPress={() => {
+                setOther((v) => !v);
+                setError("");
+              }}
+            >
+              <Text style={styles.link}>{other ? "Dùng tài khoản demo" : "Tài khoản khác (email, mật khẩu)"}</Text>
             </TouchableOpacity>
           </View>
 
@@ -165,6 +210,17 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     fontWeight: "700",
   },
+  input: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    marginBottom: spacing.sm,
+    backgroundColor: "#fff",
+    fontSize: 15,
+    color: colors.text,
+  },
+  otherBtn: { alignItems: "center", paddingTop: spacing.md },
   select: {
     borderWidth: 1,
     borderColor: colors.border,

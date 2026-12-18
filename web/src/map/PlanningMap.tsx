@@ -1,7 +1,10 @@
 import maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import { getApiBase, getToken } from "../api/client";
-import type { CadastreExtent, GeoJSONFeatureCollection } from "../api/types";
+import { Link } from "react-router-dom";
+import { fetchCasePoints, getApiBase, getToken } from "../api/client";
+import { PhotoGrid } from "../components/CaseUi";
+import { SOURCE_LABEL, formatDateTime } from "../lib/caseUtils";
+import type { CadastreExtent, CasePoint, GeoJSONFeatureCollection } from "../api/types";
 
 // Opens on a dense part of the cadastral GDB (Cao Lãnh). The current GDB has no
 // parcels in the inner-city wards around 105.634, 10.457, so centring there showed "0 thửa".
@@ -55,6 +58,8 @@ const FIELD_FALLBACK: Record<string, string[]> = {
 interface PlanningMapProps {
   className?: string;
   missionId?: string;
+  /** Phóng tới chấm đỏ của hồ sơ này. */
+  focusCaseId?: string;
 }
 
 const EMPTY: GeoJSONFeatureCollection = { type: "FeatureCollection", features: [] };
@@ -210,12 +215,12 @@ function addViolationPoints(map: maplibregl.Map, data: GeoJSONFeatureCollection)
         "match",
         ["get", "rule_id"],
         "SAI_MDSD",
-        "#ef4444",
+        "#9333ea",
         "LAN_RANH",
         "#f97316",
         "NHA_MOI",
         "#eab308",
-        "#ef4444",
+        "#9333ea",
       ],
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 3.5, 14, 5, 17, 7, 19, 9],
       "circle-stroke-width": 1.5,
@@ -224,7 +229,39 @@ function addViolationPoints(map: maplibregl.Map, data: GeoJSONFeatureCollection)
   });
 }
 
-export function PlanningMap({ className = "", missionId }: PlanningMapProps) {
+/** Chấm đỏ: mỗi hồ sơ đang mở là một điểm, đặt trên mọi lớp khác. */
+function addCasePoints(map: maplibregl.Map, points: CasePoint[]) {
+  map.addSource("case-points", {
+    type: "geojson",
+    data: {
+      type: "FeatureCollection",
+      features: points.map((p) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [p.longitude, p.latitude] },
+        properties: { id: p.id },
+      })),
+    },
+  });
+  map.addLayer({
+    id: "case-points-halo",
+    type: "circle",
+    source: "case-points",
+    paint: { "circle-color": "#ff0000", "circle-opacity": 0.25, "circle-radius": 18 },
+  });
+  map.addLayer({
+    id: "case-points",
+    type: "circle",
+    source: "case-points",
+    paint: {
+      "circle-color": "#ff0000",
+      "circle-radius": 9,
+      "circle-stroke-width": 3,
+      "circle-stroke-color": "#ffffff",
+    },
+  });
+}
+
+export function PlanningMap({ className = "", missionId, focusCaseId }: PlanningMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const reloadRef = useRef<(() => Promise<void>) | null>(null);
@@ -237,6 +274,9 @@ export function PlanningMap({ className = "", missionId }: PlanningMapProps) {
   const [showCadastre, setShowCadastre] = useState(true);
   const [showBuildings, setShowBuildings] = useState(true);
   const [showSatellite, setShowSatellite] = useState(true);
+  const [showCases, setShowCases] = useState(true);
+  const [casePoints, setCasePoints] = useState<CasePoint[]>([]);
+  const [selectedCases, setSelectedCases] = useState<CasePoint[]>([]);
   const [pointerCount, setPointerCount] = useState(0);
   const [extentBounds, setExtentBounds] = useState<[[number, number], [number, number]] | null>(
     null,
@@ -309,7 +349,7 @@ export function PlanningMap({ className = "", missionId }: PlanningMapProps) {
     };
     reloadRef.current = reloadParcels;
 
-    const pickLayers = ["violation-points", "violations-fill", "buildings-fill", "parcels-fill"];
+    const pickLayers = ["case-points", "violation-points", "violations-fill", "buildings-fill", "parcels-fill"];
     const kindForLayer = (layerId: string) => {
       if (layerId.startsWith("parcels")) return "Thửa đất";
       if (layerId.startsWith("buildings")) return "Mái nhà (YOLO)";
@@ -318,10 +358,11 @@ export function PlanningMap({ className = "", missionId }: PlanningMapProps) {
 
     const loadLayers = async () => {
       const qs = missionId ? `?mission_id=${encodeURIComponent(missionId)}` : "";
-      const [extent, buildings, violations] = await Promise.all([
+      const [extent, buildings, violations, points] = await Promise.all([
         fetchJson<CadastreExtent>("/planning/extent"),
         fetchJson<GeoJSONFeatureCollection>(`/planning/buildings${qs}`),
         fetchJson<GeoJSONFeatureCollection>(`/violations/geojson${qs}`),
+        fetchCasePoints().catch(() => [] as CasePoint[]),
       ]);
 
       if (extent?.count) setParcelCount(extent.count);
@@ -364,6 +405,13 @@ export function PlanningMap({ className = "", missionId }: PlanningMapProps) {
         { "line-color": "#7f1d1d", "line-width": 1.5 },
       );
       addViolationPoints(map, violations || EMPTY);
+      addCasePoints(map, points);
+      setCasePoints(points);
+      const focus = points.find((p) => p.id === focusCaseId);
+      if (focus) {
+        setSelectedCases([focus]);
+        map.jumpTo({ center: [focus.longitude, focus.latitude], zoom: 17 });
+      }
       setPointerCount(violationPoints(violations || EMPTY).features.length);
       setLayerVisible(map, ["buildings-fill", "buildings-line"], showBuildingsRef.current);
 
@@ -379,6 +427,14 @@ export function PlanningMap({ className = "", missionId }: PlanningMapProps) {
       map.on("click", (e) => {
         const layers = pickLayers.filter((id) => map.getLayer(id));
         const hits = layers.length ? map.queryRenderedFeatures(e.point, { layers }) : [];
+        const ids = new Set(hits.filter((h) => h.layer.id === "case-points").map((h) => h.properties?.id));
+        const picked = points.filter((p) => ids.has(p.id));
+        setSelectedCases(picked);
+        if (picked.length) {
+          setSelectedProps(null);
+          setSelectedKind("");
+          return;
+        }
         const feat = hits.find((hit) => hit.properties);
         if (!feat?.properties) {
           setSelectedProps(null);
@@ -412,7 +468,7 @@ export function PlanningMap({ className = "", missionId }: PlanningMapProps) {
       map.remove();
       mapRef.current = null;
     };
-  }, [missionId]);
+  }, [missionId, focusCaseId]);
 
   const toggleCadastre = (on: boolean) => {
     showCadastreRef.current = on;
@@ -428,6 +484,19 @@ export function PlanningMap({ className = "", missionId }: PlanningMapProps) {
     setShowBuildings(on);
     const map = mapRef.current;
     if (map) setLayerVisible(map, ["buildings-fill", "buildings-line"], on);
+  };
+
+  const toggleCases = (on: boolean) => {
+    setShowCases(on);
+    setSelectedCases([]);
+    const map = mapRef.current;
+    if (map) setLayerVisible(map, ["case-points", "case-points-halo"], on);
+  };
+
+  const fitCases = () => {
+    const bounds = new maplibregl.LngLatBounds();
+    casePoints.forEach((p) => bounds.extend([p.longitude, p.latitude]));
+    mapRef.current?.fitBounds(bounds, { padding: 80, maxZoom: 17, duration: 400 });
   };
 
   const toggleSatellite = (on: boolean) => {
@@ -450,6 +519,16 @@ export function PlanningMap({ className = "", missionId }: PlanningMapProps) {
           <p className="text-text-muted">{parcelCount.toLocaleString("vi-VN")} thửa (GDB)</p>
         )}
         <p className="mt-1">{hint}</p>
+        <label className="mt-2 flex cursor-pointer items-center gap-2 font-semibold">
+          <input type="checkbox" checked={showCases} onChange={(e) => toggleCases(e.target.checked)} />
+          <span className="inline-block h-3 w-3 rounded-full bg-[#ff0000]" aria-hidden />
+          <span data-testid="case-point-count">{casePoints.length} điểm bị báo sai phạm</span>
+        </label>
+        {casePoints.length > 0 && (
+          <button type="button" className="text-xs text-primary underline" onClick={fitCases}>
+            Xem tất cả chấm đỏ
+          </button>
+        )}
         <label className="mt-2 flex cursor-pointer items-center gap-2">
           <input
             type="checkbox"
@@ -484,9 +563,43 @@ export function PlanningMap({ className = "", missionId }: PlanningMapProps) {
           </button>
         )}
         <p className="mt-2 text-text-muted">
-          {pointerCount} pointer nghi vấn · đỏ sai MDSD · cam lấn ranh · vàng nhà mới
+          {pointerCount} nghi vấn AI · tím sai MDSD · cam lấn ranh · vàng nhà mới
         </p>
       </div>
+      {selectedCases.length > 0 && (
+        <div className="absolute bottom-4 left-4 max-h-[75%] w-96 max-w-[90%] space-y-4 overflow-auto border border-border-strong bg-surface-white p-4 text-sm shadow-lg">
+          {selectedCases.map((p) => (
+            <div key={p.id} data-testid="case-popup">
+              <p className="font-mono text-xs font-semibold text-primary">
+                {p.code}
+                {p.simulated && <span className="ml-2 bg-orange-100 px-1.5 font-sans text-text-main">Giả lập</span>}
+              </p>
+              <p className="font-semibold">{p.title}</p>
+              <p className="text-text-muted">
+                {SOURCE_LABEL[p.source] || p.source} · {formatDateTime(p.created_at)}
+              </p>
+              <p className={p.overdue ? "font-semibold text-accent-alert" : ""}>
+                {p.status_label}
+                {p.overdue ? " (quá hạn)" : ""}
+              </p>
+              <p className="text-xs text-text-muted">
+                {[p.ward_name, `${p.latitude.toFixed(5)}, ${p.longitude.toFixed(5)}`].filter(Boolean).join(" · ")}
+              </p>
+              <PhotoGrid photos={p.photos} label="Ảnh người dân gửi" />
+              <PhotoGrid photos={(p.aerial_photos || []).map((a) => a.image)} label="Ảnh bay chụp" />
+              {!p.photos.length && !p.aerial_photos?.length && (
+                <p className="mt-2 text-xs text-text-muted">Chưa có ảnh trên bản đồ. Mở hồ sơ để xem chi tiết.</p>
+              )}
+              <Link to={`/admin/cases/${p.id}`} className="mt-3 inline-block font-semibold text-primary underline">
+                Mở hồ sơ để xử lý
+              </Link>
+            </div>
+          ))}
+          <button type="button" className="text-xs text-primary underline" onClick={() => setSelectedCases([])}>
+            Đóng
+          </button>
+        </div>
+      )}
       {selectedProps && (
         <div className="absolute bottom-4 left-4 max-h-[55%] max-w-sm overflow-auto border border-border-strong bg-surface-white p-4 shadow-lg">
           <p className="text-xs font-medium uppercase tracking-widest text-text-muted">
