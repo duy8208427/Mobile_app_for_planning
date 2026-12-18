@@ -617,7 +617,7 @@ export function PlanningMap({ className = "", missionId, focusCaseId, toolbar }:
           {selectedCases.map((p) => (
             <div key={p.id} data-testid="case-popup" className="px-5 pb-5 pt-2">
               <PhotoGrid photos={p.photos} lead />
-              <div className="mt-3 flex items-center justify-between gap-3">
+              <div className="mt-3 flex items-center gap-3 pr-10">
                 <span className="shrink-0 text-xs text-text-muted">{p.code}</span>
                 <StatusChip c={p} />
               </div>
