@@ -412,10 +412,12 @@ def create_planning_routers(db, get_current_user, require_admin, now_utc):
         if not _is_staff(user):
             raise HTTPException(status_code=403, detail="Chỉ cán bộ")
         scope = _scope(user)
-        pending = await db.violations.count_documents({**scope, "status": "pending_review"})
-        confirmed = await db.violations.count_documents({**scope, "status": "confirmed"})
-        rejected = await db.violations.count_documents({**scope, "status": "rejected"})
-        latest = await db.survey_jobs.find_one({}, {"_id": 0}, sort=[("created_at", -1)])
+        pending, confirmed, rejected, latest = await asyncio.gather(
+            db.violations.count_documents({**scope, "status": "pending_review"}),
+            db.violations.count_documents({**scope, "status": "confirmed"}),
+            db.violations.count_documents({**scope, "status": "rejected"}),
+            db.survey_jobs.find_one({}, {"_id": 0}, sort=[("created_at", -1)]),
+        )
         latest_pending = 0
         if latest:
             latest_pending = await db.violations.count_documents(

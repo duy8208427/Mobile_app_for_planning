@@ -244,10 +244,14 @@ function CitizenHome() {
   const [latest, setLatest] = useState<any>(null);
   const [mine, setMine] = useState<CaseListItem[]>([]);
   const state = useLoad(async () => {
-    const [r, v] = await Promise.all([api("/reports/mine"), api("/cases?role_view=violator").catch(() => [])]);
+    const [r, v, own] = await Promise.all([
+      api("/reports/mine"),
+      api("/cases?role_view=violator").catch(() => []),
+      api("/cases").catch(() => []),
+    ]);
     setReports(r);
     setMine(Array.isArray(v) ? v : []);
-    setLatest(r[0]?.case_id ? await api(`/cases/${r[0].case_id}`).catch(() => null) : null);
+    setLatest(own.find((c: CaseListItem) => c.id === r[0]?.case_id) || null);
   });
   const first = reports[0];
   const todo = mine.filter((c) => c.available_actions?.length).length;

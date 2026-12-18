@@ -457,9 +457,12 @@ async def create_report(payload: ReportCreate, request: Request, user=Depends(ge
     await _cases_router.create_case_from_report(doc, user)
     return report_out(doc, request)
 
+# Lists leave the photos out: old reports keep whole images inline (megabytes per answer).
+REPORT_LIST_PROJECTION = {"_id": 0, "image_base64": 0, "images": 0}
+
 @api_router.get("/reports/mine", response_model=List[Report])
 async def list_my_reports(request: Request, user=Depends(get_current_user)):
-    cursor = db.reports.find({"user_id": user["id"]}, {"_id": 0}).sort("created_at", -1)
+    cursor = db.reports.find({"user_id": user["id"]}, REPORT_LIST_PROJECTION).sort("created_at", -1)
     rows = await cursor.to_list(500)
     return [report_out(r, request) for r in rows]
 
@@ -473,7 +476,7 @@ async def list_all_reports(request: Request, status: Optional[str] = None, staff
         q["status"] = want
     if staff.get("role") == "manager":
         q["id"] = {"$in": await officer_report_ids(staff)}
-    cursor = db.reports.find(q, {"_id": 0}).sort("created_at", -1)
+    cursor = db.reports.find(q, REPORT_LIST_PROJECTION).sort("created_at", -1)
     rows = await cursor.to_list(1000)
     return [report_out(r, request) for r in rows]
 

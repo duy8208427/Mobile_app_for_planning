@@ -81,6 +81,14 @@ def send_report(api, who, at=A, **extra):
     return ok(r)["case_id"]
 
 
+def test_report_lists_leave_photos_out(api, who):
+    cid = send_report(api, who)
+    mine = ok(api.get("/api/reports/mine", headers=who["citizen"]))
+    row = next(r for r in mine if r["case_id"] == cid)
+    assert not row["images"] and not row["image_base64"]
+    assert ok(api.get(f"/api/reports/{row['id']}", headers=who["citizen"]))["images"]
+
+
 def act(api, who, role, case_id, action, payload=None, code=200):
     r = api.post(f"/api/cases/{case_id}/actions/{action}", headers=who[role], json=payload or {})
     assert r.status_code == code, f"{action}: {r.status_code} {r.text}"
