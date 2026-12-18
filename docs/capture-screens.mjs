@@ -50,8 +50,9 @@ async function appLogin(label) {
   await p.waitForTimeout(2500);
   return p;
 }
-async function pickPhoto(p, buttonText, file) {
-  const [chooser] = await Promise.all([p.waitForEvent("filechooser"), p.getByText(buttonText, { exact: true }).last().click()]);
+async function pickPhoto(p, buttonText, file, nth = -1) {
+  const button = p.getByText(buttonText, { exact: true }).filter({ visible: true }).nth(nth);
+  const [chooser] = await Promise.all([p.waitForEvent("filechooser"), button.click()]);
   await chooser.setFiles(file);
   await p.waitForTimeout(1500);
 }
@@ -63,7 +64,7 @@ async function openAccordion(label) {
 
 // RESUME_CASE=<id>: continue an already created demo case from step 3 (skips overview + step 1)
 const RESUME = process.env.RESUME_CASE || "";
-const evidence = path.join(outDir, "web-ban-do.png");
+const evidence = path.join(__dirname, "../backend/assets/sample-ground.jpg");
 let caseId = RESUME;
 let citizen;
 // ---------- Web quản trị: tổng quan ----------
@@ -151,14 +152,14 @@ if ((await officer.getByTestId("case-action-submit_record").count()) && !(await 
 }
 if (await officer.getByPlaceholder("VD: 12/BB-VPHC").count()) {
   await officer.getByPlaceholder("VD: 12/BB-VPHC").fill("05/BB-VPHC");
-  await officer.getByPlaceholder(/Mô tả hiện trạng/).fill("Nhà 3 tầng đang hoàn thiện, xây trên đất quy hoạch cơ sở sản xuất.");
+  await officer.getByPlaceholder(/Mô tả hiện trạng/).fill("Nhà 3 tầng đã xây xong, xây trên đất quy hoạch cơ sở sản xuất.");
   await officer.getByPlaceholder("VD: 45.5").fill("120");
   await officer.getByPlaceholder("Họ tên / tên tổ chức").fill("Nguyễn Văn An");
   await officer.getByPlaceholder("Số điện thoại").fill("0903333444");
-  await pickPhoto(officer, "Thư viện", evidence);
-  const [doc] = await Promise.all([officer.waitForEvent("filechooser"), officer.getByTestId("record-document-photos-library").click()]);
-  await doc.setFiles(evidence);
-  await officer.waitForTimeout(1500);
+  // Đã xây xong: đi nhánh khắc phục rồi hậu kiểm, không phải nhánh xin giấy phép
+  await officer.getByText("Đã thi công xong", { exact: true }).last().click();
+  await pickPhoto(officer, "Thư viện", evidence, 0); // ảnh biên bản đã ký
+  await pickPhoto(officer, "Thư viện", evidence, 1); // ảnh hiện trường
   await shot(officer, "app-lap-bien-ban.png", { full: true });
   await officer.getByText("Gửi biên bản", { exact: true }).click();
   await officer.waitForTimeout(3500);
@@ -214,6 +215,7 @@ if (await officer.getByText("Gửi kết quả", { exact: true }).count()) {
 }
 await openCase();
 if (await web.getByTestId("case-action-confirm_fine").count()) {
+  await openAccordion("Xác nhận đã thu tiền phạt");
   const fine = web.getByTestId("case-action-confirm_fine").locator("xpath=..");
   await fine.locator("input[type=file]").setInputFiles(evidence);
   await web.waitForTimeout(1500);

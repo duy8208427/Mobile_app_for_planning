@@ -275,7 +275,7 @@ export function PlanningMap({ className = "", missionId, focusCaseId }: Planning
   const [showBuildings, setShowBuildings] = useState(true);
   const [showSatellite, setShowSatellite] = useState(true);
   const [showCases, setShowCases] = useState(true);
-  const [casePoints, setCasePoints] = useState<CasePoint[]>([]);
+  const [casePoints, setCasePoints] = useState<CasePoint[] | null>(null);
   const [selectedCases, setSelectedCases] = useState<CasePoint[]>([]);
   const [pointerCount, setPointerCount] = useState(0);
   const [extentBounds, setExtentBounds] = useState<[[number, number], [number, number]] | null>(
@@ -335,6 +335,7 @@ export function PlanningMap({ className = "", missionId, focusCaseId }: Planning
         return;
       }
       const data = await fetchParcelsCovering(map);
+      if (mapRef.current !== map) return;
       addFillLine(map, "parcels", data, PARCEL_FILL, PARCEL_LINE);
       setLayerVisible(map, ["parcels-fill", "parcels-line"], true);
       const n = data.features.length;
@@ -364,6 +365,7 @@ export function PlanningMap({ className = "", missionId, focusCaseId }: Planning
         fetchJson<GeoJSONFeatureCollection>(`/violations/geojson${qs}`),
         fetchCasePoints().catch(() => [] as CasePoint[]),
       ]);
+      if (mapRef.current !== map) return; // left the page, or a newer map took over
 
       if (extent?.count) setParcelCount(extent.count);
       if (
@@ -411,6 +413,11 @@ export function PlanningMap({ className = "", missionId, focusCaseId }: Planning
       if (focus) {
         setSelectedCases([focus]);
         map.jumpTo({ center: [focus.longitude, focus.latitude], zoom: 17 });
+      } else if (points.length && !points.some((p) => map.getBounds().contains([p.longitude, p.latitude]))) {
+        // Every red dot is off screen: show them instead of an apparently clean map
+        const bounds = new maplibregl.LngLatBounds();
+        points.forEach((p) => bounds.extend([p.longitude, p.latitude]));
+        map.fitBounds(bounds, { padding: 80, maxZoom: 15, duration: 0 });
       }
       setPointerCount(violationPoints(violations || EMPTY).features.length);
       setLayerVisible(map, ["buildings-fill", "buildings-line"], showBuildingsRef.current);
@@ -495,7 +502,7 @@ export function PlanningMap({ className = "", missionId, focusCaseId }: Planning
 
   const fitCases = () => {
     const bounds = new maplibregl.LngLatBounds();
-    casePoints.forEach((p) => bounds.extend([p.longitude, p.latitude]));
+    (casePoints || []).forEach((p) => bounds.extend([p.longitude, p.latitude]));
     mapRef.current?.fitBounds(bounds, { padding: 80, maxZoom: 17, duration: 400 });
   };
 
@@ -522,9 +529,9 @@ export function PlanningMap({ className = "", missionId, focusCaseId }: Planning
         <label className="mt-2 flex cursor-pointer items-center gap-2 font-semibold">
           <input type="checkbox" checked={showCases} onChange={(e) => toggleCases(e.target.checked)} />
           <span className="inline-block h-3 w-3 rounded-full bg-[#ff0000]" aria-hidden />
-          <span data-testid="case-point-count">{casePoints.length} điểm bị báo sai phạm</span>
+          <span data-testid="case-point-count">{casePoints ? `${casePoints.length} điểm bị báo sai phạm` : "Đang tải điểm bị báo sai phạm…"}</span>
         </label>
-        {casePoints.length > 0 && (
+        {!!casePoints?.length && (
           <button type="button" className="text-xs text-primary underline" onClick={fitCases}>
             Xem tất cả chấm đỏ
           </button>

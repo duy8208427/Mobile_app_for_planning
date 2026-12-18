@@ -678,9 +678,10 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
     @router.post("/admin/simulation")
     async def create_simulation(admin=Depends(require_admin)):
         """Two sample violations on the map: one reported by a citizen, one found by a flight."""
-        parcels = await db.parcels.aggregate([
-            {"$match": {"cx": {"$ne": None}, "MaPhuongXa": {"$nin": [None, ""]}}}, {"$sample": {"size": 1}},
-        ]).to_list(1)
+        # $sample first: a $match before it would scan all 330k parcels
+        usable = {"cx": {"$ne": None}, "MaPhuongXa": {"$nin": [None, ""]}}
+        parcels = await db.parcels.aggregate([{"$sample": {"size": 30}}, {"$match": usable}]).to_list(1) \
+            or await db.parcels.find(usable).limit(1).to_list(1)
         if not parcels:
             raise HTTPException(status_code=400, detail="Chưa có dữ liệu thửa đất để đặt điểm giả lập.")
         first = parcels[0]
