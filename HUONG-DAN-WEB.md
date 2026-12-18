@@ -3,7 +3,7 @@
 Web app riêng cho **cán bộ quản lý**: bản đồ quy hoạch, duyệt báo cáo công dân, quản lý người dùng. Dùng chung API FastAPI và MongoDB với app mobile Expo.
 
 Chạy app mobile / demo: [HUONG-DAN-CHAY-DU-AN.md](HUONG-DAN-CHAY-DU-AN.md).  
-Hướng dẫn sử dụng cho Cán bộ Quản lý (HTML): [docs/HUONG-DAN-CAN-BO-QUAN-LY.html](docs/HUONG-DAN-CAN-BO-QUAN-LY.html).
+Hướng dẫn sử dụng cho Admin (HTML): [docs/HUONG-DAN-CAN-BO-QUAN-LY.html](docs/HUONG-DAN-CAN-BO-QUAN-LY.html).
 
 ---
 
@@ -66,6 +66,9 @@ Backend tự tạo tài khoản demo nếu chưa có và không ghi đè tài kh
 | `web/.env` | `VITE_API_URL` | URL backend, ví dụ `http://localhost:8000` |
 | `web/.env` | `VITE_GIS_ZONES_URL` | (Tùy chọn) URL GeoJSON; mặc định `/data/planning_zones_demo.geojson` |
 | `backend/.env` | `MONGO_URL`, `DB_NAME`, `JWT_SECRET` | Database và JWT |
+| `backend/.env` | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | (Tùy chọn) Gửi email nhắc hạn; để trống thì chỉ có thông báo trong app |
+| `backend/.env` | `CRON_SECRET` | (Nên có trên Vercel) Khóa cho Vercel Cron gọi nhắc hạn hằng ngày |
+| `backend/.env` | `STORAGE_LIMIT_MB` | (Tùy chọn) Dung lượng gói MongoDB, mặc định 512 (Atlas M0) |
 | `backend/.env` | `CORS_ORIGINS` | `http://localhost:5173,http://localhost:8081` |
 
 Mẫu: [web/.env.example](web/.env.example), [backend/.env.example](backend/.env.example).

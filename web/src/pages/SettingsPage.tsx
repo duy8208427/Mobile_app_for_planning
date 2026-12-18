@@ -270,6 +270,7 @@ function RemindersSection() {
 
 interface Storage {
   used: number;
+  other: number | null;
   limit: number;
   collections: { name: string; count: number; data: number; indexes: number }[];
 }
@@ -308,6 +309,7 @@ function StorageSection() {
             </div>
           )}
           <ul className="mt-2 space-y-1">
+            {!!data.other && <li>Cơ sở dữ liệu khác trên cùng cụm MongoDB: {mb(data.other)} MB</li>}
             {data.collections.slice(0, 6).map((c) => (
               <li key={c.name}>
                 {STORAGE_LABEL[c.name] || c.name}: {mb(c.data + c.indexes)} MB

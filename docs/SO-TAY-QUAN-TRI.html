@@ -131,8 +131,8 @@ flowchart LR
       <thead><tr><th>Mã</th><th>Tên trên giao diện</th><th>Đăng nhập</th><th>Quyền chính</th></tr></thead>
       <tbody>
         <tr><td><code>citizen</code></td><td>Người dân</td><td>App</td><td>Gửi phản ánh, xem tiến độ (không thấy người vi phạm, mức phạt). Nếu là người vi phạm: xem quyết định, báo cáo khắc phục, nộp giấy phép</td></tr>
-        <tr><td><code>manager</code></td><td>Cán bộ Xử lý</td><td>App</td><td>Chỉ hồ sơ được giao: nhận việc, lập biên bản, ghi nhận tiếp tục thi công, hậu kiểm, kiểm tra sau cấp phép</td></tr>
-        <tr><td><code>admin</code></td><td>Cán bộ Quản lý</td><td>Web và app</td><td>Mọi hồ sơ: tiền kiểm, giao việc, quyết định, hậu kiểm, đóng; nghi vấn AI, đợt bay, danh mục, người dùng</td></tr>
+        <tr><td><code>manager</code></td><td>Cán bộ khu vực</td><td>App</td><td>Chỉ hồ sơ được giao trong xã/phường phụ trách: nhận việc, lập cam kết, nhắc chủ nhà, lập biên bản, ghi nhận tiếp tục thi công, hậu kiểm, kiểm tra sau cấp phép</td></tr>
+        <tr><td><code>admin</code></td><td>Admin</td><td>Web và app</td><td>Mọi hồ sơ: tiền kiểm, giao việc, quyết định, hậu kiểm, đóng; nghi vấn AI, đợt bay, danh mục, người dùng, cấu hình thời hạn, xã/phường</td></tr>
       </tbody>
     </table>
     <p>Người vi phạm được xác định bằng <strong>số điện thoại</strong> nhập trong biên bản. Nếu số trùng một tài khoản <code>citizen</code>, người đó thấy hồ sơ trong mục "Quyết định xử phạt của tôi".</p>
@@ -197,7 +197,7 @@ flowchart LR
 
     <div class="mermaid">
 sequenceDiagram
-  participant QL as Cán bộ Quản lý
+  participant QL as Admin
   participant WO as Web online
   participant WS as Web trên máy trạm
   participant API as API cục bộ
@@ -235,9 +235,9 @@ venv\Scripts\uvicorn server:app --host 0.0.0.0 --port 8000</code></pre></li>
       <li>Chạy web quản trị cục bộ:
 <pre><code>cd web
 npm run dev</code></pre></li>
-      <li>Mở web cục bộ, đăng nhập Cán bộ Quản lý → <strong>Đợt bay</strong> → bấm <strong>Bổ sung ảnh</strong> ở đúng đợt bay → chọn file. API lưu file vào <code>data/cog/</code>; đợt bay chuyển <strong>Chờ AI xử lý</strong>.</li>
+      <li>Mở web cục bộ, đăng nhập Admin → <strong>Đợt bay</strong> → bấm <strong>Bổ sung ảnh</strong> ở đúng đợt bay → chọn file. API lưu file vào <code>data/cog/</code>; đợt bay chuyển <strong>Chờ AI xử lý</strong>.</li>
       <li>Worker tự nhận việc: <strong>Đang chạy AI</strong> → <strong>Xong</strong> (hoặc <strong>Lỗi</strong>, có ghi lý do). Xem log: <code>docker compose logs -f detection-worker</code>.</li>
-      <li>Cán bộ Quản lý mở <strong>Nghi vấn AI</strong> (online hoặc cục bộ), bấm <strong>Mở hồ sơ tiền kiểm</strong> hoặc <strong>Không vi phạm</strong>.</li>
+      <li>Admin mở <strong>Nghi vấn AI</strong> (online hoặc cục bộ), bấm <strong>Mở hồ sơ tiền kiểm</strong> hoặc <strong>Không vi phạm</strong>.</li>
     </ol>
     <div class="note">Trên web online, nút <strong>Bổ sung ảnh</strong> chỉ hiện hướng dẫn chép ảnh sang máy trạm. Nút tải file chỉ hoạt động khi web trỏ vào API trên <code>localhost</code>.</div>
   </section>
@@ -266,6 +266,8 @@ npm run dev</code></pre></li>
         <tr><td><code>JWT_SECRET</code></td><td>quyhoach-api</td><td>Khóa ký phiên đăng nhập (bí mật, chuỗi dài ngẫu nhiên)</td></tr>
         <tr><td><code>CORS_ORIGINS</code></td><td>quyhoach-api</td><td>Danh sách địa chỉ web và app được gọi API</td></tr>
         <tr><td><code>RESET_DEMO_ACCOUNTS</code></td><td>quyhoach-api</td><td><code>true</code> trong giai đoạn demo: mỗi lần khởi động đưa 3 tài khoản demo về mật khẩu và vai trò gốc. Bỏ khi chạy thật</td></tr>
+        <tr><td><code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, <code>SMTP_FROM</code></td><td>quyhoach-api</td><td>Máy chủ gửi email nhắc hạn. Để trống thì chỉ có thông báo trong app (mật khẩu là bí mật)</td></tr>
+        <tr><td><code>CRON_SECRET</code></td><td>quyhoach-api</td><td>Khóa để chỉ Vercel Cron gọi được việc nhắc hạn hằng ngày (bí mật, chuỗi dài ngẫu nhiên)</td></tr>
         <tr><td><code>VITE_API_URL</code></td><td>quyhoach-web</td><td>Địa chỉ API, không có <code>/api</code></td></tr>
         <tr><td><code>EXPO_PUBLIC_BACKEND_URL</code></td><td>quyhoach-citizen</td><td>Địa chỉ API cho app</td></tr>
       </tbody>
@@ -314,7 +316,7 @@ npx playwright install chromium</code></pre></li>
     <ul class="checklist">
       <li>Bỏ nút đăng nhập một chạm (chọn tài khoản demo) ở màn đăng nhập web (<code>web/src/pages/LoginPage.tsx</code>) và app (<code>frontend/app/login.tsx</code>); dùng lại ô email và mật khẩu.</li>
       <li>Xóa biến <code>RESET_DEMO_ACCOUNTS</code> trên project <code>quyhoach-api</code>, rồi Redeploy.</li>
-      <li>Đổi mật khẩu hoặc xóa 3 tài khoản demo (mục <strong>Người dùng</strong> trên web quản trị). Tạo tài khoản thật cho Cán bộ Quản lý, Cán bộ Xử lý.</li>
+      <li>Đổi mật khẩu hoặc xóa 3 tài khoản demo (mục <strong>Người dùng</strong> trên web quản trị). Tạo tài khoản thật cho Admin, Cán bộ khu vực.</li>
       <li>Xóa giấy phép mẫu, nạp dữ liệu giấy phép xây dựng thật (mục 3.5).</li>
       <li>Xóa các hồ sơ demo (tiêu đề "[Demo …]") nếu không cần giữ.</li>
       <li>Đổi <code>JWT_SECRET</code> sang chuỗi ngẫu nhiên mới (mọi người phải đăng nhập lại).</li>
@@ -343,7 +345,7 @@ npx playwright install chromium</code></pre></li>
         <tr><td><code>docs/capture-screens.mjs</code></td><td>Chụp ảnh cho bộ hướng dẫn (mục 6)</td></tr>
       </tbody>
     </table>
-    <p>Hướng dẫn theo vai trò: <a href="HUONG-DAN-TONG-QUAN.html">Tổng quan</a> · <a href="HUONG-DAN-NGUOI-DAN.html">Người dân</a> · <a href="HUONG-DAN-CAN-BO-XU-LY.html">Cán bộ Xử lý</a> · <a href="HUONG-DAN-CAN-BO-QUAN-LY.html">Cán bộ Quản lý</a>.</p>
+    <p>Hướng dẫn theo vai trò: <a href="HUONG-DAN-TONG-QUAN.html">Tổng quan</a> · <a href="HUONG-DAN-NGUOI-DAN.html">Người dân</a> · <a href="HUONG-DAN-CAN-BO-XU-LY.html">Cán bộ khu vực</a> · <a href="HUONG-DAN-CAN-BO-QUAN-LY.html">Admin</a>.</p>
   </section>
 
   <footer class="doc-footer">Hết sổ tay quản trị — QuyHoạch AI v2.0 · Mở file trong trình duyệt rồi chọn In → Lưu PDF nếu cần bản giấy.</footer>

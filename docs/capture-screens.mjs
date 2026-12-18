@@ -26,7 +26,7 @@ async function shot(page, name, opts = {}) {
   log("saved", name);
 }
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME || undefined });
 const desk = await browser.newContext({ viewport: { width: 1366, height: 860 }, locale: "vi-VN", timezoneId: "Asia/Ho_Chi_Minh" });
 const phoneOpts = {
   viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
@@ -83,6 +83,8 @@ await web.goto(`${WEB}/admin/surveys`);
 await shot(web, "web-dot-bay.png");
 await web.goto(`${WEB}/admin/violations`);
 await shot(web, "web-nghi-van.png");
+await web.goto(`${WEB}/admin/settings`);
+await shot(web, "web-cau-hinh.png", { full: true, wait: 2500 });
 
 // ---------- Bước 1: người dân phản ánh ----------
 citizen = await appLogin("Nguyễn Văn An — Người dân");
@@ -91,7 +93,7 @@ await citizen.goto(`${APP}/report`);
 await citizen.getByPlaceholder("VD: Nhà 4 tầng xây không phép").fill(`${TAG} Nhà 3 tầng xây trên đất sản xuất`);
 await citizen.getByText("Sai quy hoạch", { exact: true }).click();
 await citizen.getByPlaceholder(/VD: Số 12/).fill("Phường 1, TP. Cao Lãnh, Đồng Tháp");
-await citizen.getByText("Lấy tọa độ GPS hiện tại").click();
+await citizen.getByText(/ · Lấy lại/).waitFor();
 await pickPhoto(citizen, "Thư viện", evidence);
 await citizen.getByPlaceholder(/Mô tả tình hình/).fill("Đang xây nhà 3 tầng, không thấy biển báo giấy phép xây dựng.");
 await shot(citizen, "app-gui-phan-anh.png", { full: true });
@@ -131,15 +133,21 @@ if (await assignBtn.count()) {
   await web.waitForTimeout(3000);
 }
 
-// ---------- Bước 6–8: Cán bộ Xử lý ----------
-const officer = await appLogin("Phạm Văn Thực — Cán bộ Xử lý");
+// ---------- Bước 6–8: Cán bộ khu vực ----------
+const officer = await appLogin("Phạm Văn Thực — Cán bộ khu vực");
 await shot(officer, "app-can-bo-xu-ly-trang-chu.png");
 await officer.goto(`${APP}/case-detail?id=${caseId}`);
 await officer.getByText(/Bước \d+\/16/).first().waitFor();
 await officer.waitForTimeout(2000);
 if (await officer.getByText("Nhận việc, đến hiện trường", { exact: true }).count()) {
   await officer.getByText("Nhận việc, đến hiện trường", { exact: true }).last().click();
-  await officer.getByPlaceholder("VD: 12/BB-VPHC").waitFor();
+  await officer.getByTestId("case-action-submit_record").waitFor();
+  await officer.waitForTimeout(1500);
+}
+if ((await officer.getByTestId("case-action-submit_record").count()) && !(await officer.getByPlaceholder("VD: 12/BB-VPHC").count())) {
+  await shot(officer, "app-viec-hien-truong.png");
+  await officer.getByTestId("case-action-submit_record").click();
+  await officer.waitForTimeout(800);
 }
 if (await officer.getByPlaceholder("VD: 12/BB-VPHC").count()) {
   await officer.getByPlaceholder("VD: 12/BB-VPHC").fill("05/BB-VPHC");
@@ -148,6 +156,9 @@ if (await officer.getByPlaceholder("VD: 12/BB-VPHC").count()) {
   await officer.getByPlaceholder("Họ tên / tên tổ chức").fill("Nguyễn Văn An");
   await officer.getByPlaceholder("Số điện thoại").fill("0903333444");
   await pickPhoto(officer, "Thư viện", evidence);
+  const [doc] = await Promise.all([officer.waitForEvent("filechooser"), officer.getByTestId("record-document-photos-library").click()]);
+  await doc.setFiles(evidence);
+  await officer.waitForTimeout(1500);
   await shot(officer, "app-lap-bien-ban.png", { full: true });
   await officer.getByText("Gửi biên bản", { exact: true }).click();
   await officer.waitForTimeout(3500);
@@ -200,6 +211,14 @@ if (await officer.getByText("Gửi kết quả", { exact: true }).count()) {
   await shot(officer, "app-hau-kiem.png", { full: true });
   await officer.getByText("Gửi kết quả", { exact: true }).click();
   await officer.waitForTimeout(3500);
+}
+await openCase();
+if (await web.getByTestId("case-action-confirm_fine").count()) {
+  const fine = web.getByTestId("case-action-confirm_fine").locator("xpath=..");
+  await fine.locator("input[type=file]").setInputFiles(evidence);
+  await web.waitForTimeout(1500);
+  await fine.getByRole("button", { name: "Xác nhận đã thu tiền phạt", exact: true }).click();
+  await web.waitForTimeout(4000);
 }
 for (let i = 0; i < 4 && !(await web.getByTestId("case-action-close").count()); i++) await openCase();
 await openAccordion("Đóng hồ sơ lưu trữ");

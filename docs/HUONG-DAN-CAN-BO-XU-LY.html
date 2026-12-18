@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Hướng dẫn Cán bộ Xử lý — QuyHoạch AI v2.0</title>
+  <title>Hướng dẫn Cán bộ khu vực — QuyHoạch AI v2.0</title>
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
   <style>
     :root { --primary: #0A4ABF; --text: #1a1a1a; --muted: #555; --border: #d0d7de; --bg-soft: #f6f8fa; }
@@ -53,16 +53,16 @@
 
   <section class="cover">
     <div class="brand">QuyHoạch AI</div>
-    <h1>Hướng dẫn Cán bộ Xử lý</h1>
+    <h1>Hướng dẫn Cán bộ khu vực</h1>
     <p class="subtitle">Kiểm tra thực địa, lập biên bản, hậu kiểm trên app tại hiện trường</p>
     <table class="cover-meta">
       <tr><th>Hệ thống</th><td>QuyHoạch AI — Quản lý quy hoạch và trật tự xây dựng</td></tr>
-      <tr><th>Loại tài liệu</th><td>Hướng dẫn sử dụng — vai trò Cán bộ Xử lý</td></tr>
+      <tr><th>Loại tài liệu</th><td>Hướng dẫn sử dụng — vai trò Cán bộ khu vực</td></tr>
       <tr><th>Phiên bản</th><td>2.0 — giai đoạn demo</td></tr>
       <tr><th>Ngày</th><td>14/11/2026</td></tr>
       <tr><th>Ứng dụng</th><td>App QuyHoạch AI (mở bằng trình duyệt trên điện thoại)</td></tr>
       <tr><th>Địa chỉ</th><td><a href="https://quyhoach-citizen.vercel.app">https://quyhoach-citizen.vercel.app</a></td></tr>
-      <tr><th>Tài khoản demo</th><td>Phạm Văn Thực — Cán bộ Xử lý</td></tr>
+      <tr><th>Tài khoản demo</th><td>Phạm Văn Thực — Cán bộ khu vực</td></tr>
     </table>
   </section>
 
@@ -78,7 +78,24 @@
     </ol>
   </nav>
 
-  <p>Cán bộ Xử lý làm việc trên <strong>app</strong>, tại hiện trường. Bạn chỉ thấy các hồ sơ được giao cho mình. Bạn làm các bước 6, 7, 8, 14, 15 của quy trình 16 bước.</p>
+  <div id="moi">
+    <h2>Phần mới từ tháng 12/2026</h2>
+    <p>Một số hình chụp trong tài liệu là giao diện trước bản cập nhật này. Khi khác nhau, làm theo phần dưới đây.</p>
+    <ul>
+      <li><strong>Khu vực phụ trách:</strong> bạn chỉ thấy và nhận hồ sơ trong xã/phường Admin đã phân cho bạn.</li>
+      <li><strong>Bản đồ:</strong> ở Trang chủ bấm <strong>Bản đồ</strong>. Mỗi chấm đỏ là một hồ sơ được giao; bấm vào để xem ảnh và mở hồ sơ. Trong hồ sơ có <strong>Chỉ đường đến hiện trường</strong>.</li>
+      <li><strong>Không vi phạm:</strong> mở <strong>Kết luận không vi phạm</strong>, ghi kết quả, chụp ảnh. Hồ sơ đóng.</li>
+      <li><strong>Lập cam kết tự tháo dỡ:</strong> nhập tên chủ nhà, nội dung, hạn (mặc định 7 ngày) và chụp biên bản cam kết đã ký. Tối đa 3 lần cho một hồ sơ.</li>
+      <li><strong>Kiểm tra lại sau cam kết:</strong> đã tháo dỡ thì hồ sơ đóng. "Chưa tháo dỡ" chỉ ghi được từ ngày hết hạn; sau đó lập cam kết tiếp hoặc lập biên bản.</li>
+      <li><strong>Hộ dân chống đối hoặc xây tiếp:</strong> lập biên bản vi phạm ngay, không chờ hết hạn cam kết. Cần ghi lý do.</li>
+      <li><strong>Biên bản vi phạm</strong> cần hai nhóm ảnh: ảnh chụp biên bản đã ký (1–4) và ảnh hiện trường (1–6).</li>
+      <li><strong>Đã nhắc chủ nhà:</strong> mỗi lần gọi điện hoặc đến nhắc, bấm ghi nhận để tăng số lần nhắc. Quá hạn khắc phục và đã nhắc đủ số lần thì hồ sơ chuyển sang đề xuất cưỡng chế.</li>
+      <li><strong>Xác nhận đã nộp phạt:</strong> cần ảnh biên lai.</li>
+      <li><strong>Hậu kiểm không đạt:</strong> hồ sơ chuyển sang <strong>Đề xuất cưỡng chế</strong> và báo cho Admin, không quay lại bước khắc phục.</li>
+    </ul>
+  </div>
+
+  <p>Cán bộ khu vực làm việc trên <strong>app</strong>, tại hiện trường. Bạn chỉ thấy các hồ sơ được giao cho mình. Bạn làm các bước 6, 7, 8, 14, 15 của quy trình 16 bước.</p>
   <p>Toàn bộ quy trình: xem <a href="HUONG-DAN-TONG-QUAN.html">Hướng dẫn tổng quan</a>.</p>
 
   <div class="mermaid">
@@ -86,15 +103,15 @@ flowchart TD
   TB["Thông báo: có phiếu giao việc"] --> NV["6. Nhận việc, đến hiện trường"]
   NV --> AN["7. Chụp ảnh bằng chứng"]
   AN --> BB["8. Lập biên bản, gửi hồ sơ"]
-  BB --> CQL["Cán bộ Quản lý rà soát"]
+  BB --> CQL["Admin rà soát"]
   CQL -->|Trả lại bổ sung| BB
   CQL --> QD["Quyết định xử phạt"]
   BB -.->|Công trình vẫn thi công| TT["Vẫn tiếp tục thi công"]
   QD -.->|Công trình vẫn thi công| TT
   QD --> YC["Thông báo: yêu cầu hậu kiểm"]
   YC --> HK["14–15. Hậu kiểm, trả kết quả"]
-  HK -->|Đạt| DONG["Cán bộ Quản lý đóng hồ sơ"]
-  HK -->|Không đạt| KP["Người vi phạm khắc phục tiếp"]
+  HK -->|Đạt| DONG["Admin đóng hồ sơ"]
+  HK -->|Không đạt| KP["Đề xuất cưỡng chế"]
   </div>
 
   <!-- ========== 1 ========== -->
@@ -107,7 +124,7 @@ flowchart TD
     <h3>1.1. Đăng nhập</h3>
     <ol>
       <li>Mở <a href="https://quyhoach-citizen.vercel.app">https://quyhoach-citizen.vercel.app</a> trên điện thoại.</li>
-      <li>Ở ô <strong>Tài khoản</strong>, chọn <strong>Phạm Văn Thực — Cán bộ Xử lý</strong>.</li>
+      <li>Ở ô <strong>Tài khoản</strong>, chọn <strong>Phạm Văn Thực — Cán bộ khu vực</strong>.</li>
       <li>Bấm nút <strong>Đăng nhập</strong> (tài khoản demo đã chọn sẵn).</li>
     </ol>
     <div class="note">Cho phép trình duyệt dùng <strong>camera</strong> và <strong>vị trí</strong> khi được hỏi. Bạn cần camera để chụp ảnh bằng chứng.</div>
@@ -116,8 +133,8 @@ flowchart TD
   <div class="feature">
     <h3>1.2. Trang chủ — Việc được giao</h3>
     <figure class="shot mobile">
-      <img src="images/app-can-bo-xu-ly-trang-chu.png" alt="Trang chủ Cán bộ Xử lý" />
-      <figcaption>Hình 1 — Trang chủ Cán bộ Xử lý: danh sách Việc được giao</figcaption>
+      <img src="images/app-can-bo-xu-ly-trang-chu.png" alt="Trang chủ Cán bộ khu vực" />
+      <figcaption>Hình 1 — Trang chủ Cán bộ khu vực: danh sách Việc được giao</figcaption>
     </figure>
     <ol>
       <li>Mục <strong>Việc được giao</strong> liệt kê hồ sơ đang chờ bạn. Mỗi thẻ ghi mã hồ sơ, bước, địa chỉ, hành vi, trạng thái.</li>
@@ -137,7 +154,7 @@ flowchart TD
   <div class="feature">
     <ol>
       <li>Mở hồ sơ có trạng thái <strong>Đã giao việc</strong>.</li>
-      <li>Đọc phần <strong>Giao việc</strong>: hạn kiểm tra và chỉ đạo của Cán bộ Quản lý.</li>
+      <li>Đọc phần <strong>Giao việc</strong>: hạn kiểm tra và chỉ đạo của Admin.</li>
       <li>Xem <strong>Thông tin vụ việc</strong>: địa chỉ, tọa độ, tờ/thửa, loại đất, ảnh phản ánh.</li>
       <li>Ở <strong>Việc cần làm</strong>, bấm <strong>Nhận việc, đến hiện trường</strong>, rồi bấm nút cùng tên để xác nhận.</li>
       <li>Hồ sơ chuyển sang <strong>Đang kiểm tra thực địa</strong>. Người phản ánh nhận thông báo "cán bộ đã đến hiện trường".</li>
@@ -147,7 +164,7 @@ flowchart TD
   <!-- ========== 3 ========== -->
   <div class="part-banner" id="p3">
     <h2>3. Bước 7–8 — Chụp ảnh, lập biên bản</h2>
-    <p>Thu thập bằng chứng, lập biên bản hiện trường, gửi hồ sơ cho Cán bộ Quản lý.</p>
+    <p>Thu thập bằng chứng, lập biên bản hiện trường, gửi hồ sơ cho Admin.</p>
   </div>
 
   <div class="feature">
@@ -166,7 +183,7 @@ flowchart TD
       <li>Chọn <strong>Đối tượng</strong>: Cá nhân hoặc Tổ chức.</li>
       <li>Giữ bật <strong>Đã yêu cầu chấm dứt hành vi vi phạm</strong>. Mục này bắt buộc theo Điều 87; tắt đi thì không gửi được.</li>
       <li>Thêm <strong>Ảnh bằng chứng hiện trường</strong>: bấm <strong>Chụp ảnh</strong> để chụp bằng camera, hoặc <strong>Thư viện</strong>. Cần từ 1 đến 6 ảnh.</li>
-      <li>Bấm <strong>Gửi biên bản</strong>. Hồ sơ chuyển sang <strong>Chờ ra quyết định</strong>. Cán bộ Quản lý nhận thông báo.</li>
+      <li>Bấm <strong>Gửi biên bản</strong>. Hồ sơ chuyển sang <strong>Chờ ra quyết định</strong>. Admin nhận thông báo.</li>
     </ol>
     <div class="note">
       <strong>Số điện thoại người vi phạm rất quan trọng.</strong> Nếu trùng số của một tài khoản Người dân, người đó nhận quyết định trên app và tự gửi báo cáo khắc phục. Nếu không trùng, cán bộ phải nhập thay.<br />
@@ -176,7 +193,7 @@ flowchart TD
 
   <div class="feature">
     <h3>Khi biên bản bị trả lại</h3>
-    <p>Ở bước 9, Cán bộ Quản lý có thể <strong>trả lại bổ sung biên bản</strong>. Hồ sơ quay về <strong>Đang kiểm tra thực địa</strong> và bạn nhận thông báo.</p>
+    <p>Ở bước 9, Admin có thể <strong>trả lại bổ sung biên bản</strong>. Hồ sơ quay về <strong>Đang kiểm tra thực địa</strong> và bạn nhận thông báo.</p>
     <ol>
       <li>Mở hồ sơ, đọc nội dung cần bổ sung trong <strong>Dòng thời gian</strong>.</li>
       <li>Bấm <strong>Lập biên bản hiện trường</strong>. Các ô đã nhập trước đó được giữ lại.</li>
@@ -203,7 +220,7 @@ flowchart TD
       <thead><tr><th>Thời điểm ghi nhận</th><th>Kết quả</th></tr></thead>
       <tbody>
         <tr><td>Trước khi có quyết định</td><td>Hồ sơ đổi sang hành vi "Tiếp tục xây dựng sau khi đã bị lập biên bản" (khoản 11 Điều 25). Khung phạt cao hơn và có hình thức bổ sung.</td></tr>
-        <tr><td>Sau khi đã có quyết định</td><td>Ghi nhận tái phạm theo khoản 12 Điều 25 để Cán bộ Quản lý xử lý tiếp.</td></tr>
+        <tr><td>Sau khi đã có quyết định</td><td>Ghi nhận theo khoản 12 Điều 25 để Admin lập quyết định mới.</td></tr>
       </tbody>
     </table>
   </div>
@@ -220,7 +237,7 @@ flowchart TD
       <figcaption>Hình 3 — Trả kết quả hậu kiểm: chọn kết quả, chụp ảnh hiện trạng</figcaption>
     </figure>
     <ol>
-      <li>Khi Cán bộ Quản lý yêu cầu hậu kiểm, bạn nhận thông báo. Hồ sơ ở trạng thái <strong>Chờ hậu kiểm</strong>, ghi hạn và số ngày còn lại.</li>
+      <li>Khi Admin yêu cầu hậu kiểm, bạn nhận thông báo. Hồ sơ ở trạng thái <strong>Chờ hậu kiểm</strong>, ghi hạn và số ngày còn lại.</li>
       <li>Đến hiện trường, đối chiếu với biện pháp khắc phục trong quyết định.</li>
       <li>Ở <strong>Việc cần làm</strong>, bấm <strong>Trả kết quả hậu kiểm</strong>.</li>
       <li>Chọn <strong>Kết quả</strong>: <strong>Đạt – đã khắc phục</strong> hoặc <strong>Không đạt</strong>.</li>
@@ -230,8 +247,8 @@ flowchart TD
     <table>
       <thead><tr><th>Kết quả</th><th>Hồ sơ chuyển sang</th></tr></thead>
       <tbody>
-        <tr><td>Đạt – đã khắc phục</td><td>Hậu kiểm đạt. Cán bộ Quản lý đóng hồ sơ (bước 16).</td></tr>
-        <tr><td>Không đạt</td><td>Chờ khắc phục. Người vi phạm khắc phục tiếp và báo cáo lại.</td></tr>
+        <tr><td>Đạt – đã khắc phục</td><td>Hậu kiểm đạt. Admin đóng hồ sơ (bước 16).</td></tr>
+        <tr><td>Không đạt</td><td><strong>Đề xuất cưỡng chế</strong>. Admin nhận thông báo.</td></tr>
       </tbody>
     </table>
     <div class="note">Nếu người vi phạm không dùng app, bạn có thể bấm <strong>Báo cáo kết quả khắc phục (thay người vi phạm)</strong> khi hồ sơ đang ở "Chờ khắc phục".</div>
@@ -255,13 +272,13 @@ flowchart TD
     <table>
       <thead><tr><th>Kết quả</th><th>Hồ sơ chuyển sang</th></tr></thead>
       <tbody>
-        <tr><td>Phù hợp giấy phép</td><td>Đạt. Cán bộ Quản lý đóng hồ sơ.</td></tr>
+        <tr><td>Phù hợp giấy phép</td><td>Đạt. Admin đóng hồ sơ.</td></tr>
         <tr><td>Không phù hợp</td><td>Buộc phá dỡ trong 15 ngày. Sau đó người vi phạm báo cáo khắc phục và bạn hậu kiểm như phần 5.</td></tr>
       </tbody>
     </table>
   </div>
 
-  <footer class="doc-footer">Hết hướng dẫn Cán bộ Xử lý — QuyHoạch AI v2.0 · Mở file trong trình duyệt rồi chọn In → Lưu PDF nếu cần bản giấy. Xem thêm: <a href="HUONG-DAN-TONG-QUAN.html">Hướng dẫn tổng quan</a>, <a href="HUONG-DAN-CAN-BO-QUAN-LY.html">Hướng dẫn Cán bộ Quản lý</a>.</footer>
+  <footer class="doc-footer">Hết hướng dẫn Cán bộ khu vực — QuyHoạch AI v2.0 · Mở file trong trình duyệt rồi chọn In → Lưu PDF nếu cần bản giấy. Xem thêm: <a href="HUONG-DAN-TONG-QUAN.html">Hướng dẫn tổng quan</a>, <a href="HUONG-DAN-CAN-BO-QUAN-LY.html">Hướng dẫn Admin</a>.</footer>
 
   <script>
     mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose" });

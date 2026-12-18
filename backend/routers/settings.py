@@ -8,6 +8,7 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException
 from pydantic import BaseModel
+from pymongo.errors import OperationFailure
 
 import case_flow as flow
 import deadlines
@@ -98,7 +99,19 @@ def create_settings_router(db, get_current_user, require_staff, require_admin, n
             rows.append({"name": name, "count": s.get("count", 0), "data": s.get("size", 0),
                          "indexes": s.get("totalIndexSize", 0), "index_sizes": s.get("indexSizes") or {}})
         rows.sort(key=lambda r: -(r["data"] + r["indexes"]))
-        return {"used": sum(r["data"] + r["indexes"] for r in rows), "limit": STORAGE_LIMIT, "collections": rows}
+        # The quota covers the whole cluster, so other databases on it count too (size only, no names)
+        other = None
+        try:
+            names = await db.client.list_database_names()
+            other = 0
+            for name in names:
+                if name not in (db.name, "admin", "local", "config"):
+                    s = await db.client[name].command("dbStats")
+                    other += int(s.get("dataSize", 0) + s.get("indexSize", 0))
+        except OperationFailure:
+            other = None  # this login may only see its own database
+        own = sum(r["data"] + r["indexes"] for r in rows)
+        return {"used": own + (other or 0), "own": own, "other": other, "limit": STORAGE_LIMIT, "collections": rows}
 
     # ---------------- Nhắc hạn hằng ngày ----------------
     @router.get("/cron/reminders")

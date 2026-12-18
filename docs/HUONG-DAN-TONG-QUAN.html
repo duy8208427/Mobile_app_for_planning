@@ -72,6 +72,18 @@
     </ol>
   </nav>
 
+  <div id="moi">
+    <h2>Phần mới từ tháng 12/2026</h2>
+    <p>Một số hình chụp trong tài liệu là giao diện trước bản cập nhật này. Khi khác nhau, làm theo phần dưới đây.</p>
+    <ul>
+      <li>Có 3 vai trò người dùng: <strong>Admin</strong>, <strong>Cán bộ khu vực</strong> (chỉ thấy hồ sơ được giao trong xã/phường mình phụ trách) và <strong>Người dân</strong> (ấp dùng tài khoản này).</li>
+      <li>Trước khi lập biên bản vi phạm có bước <strong>cam kết tự tháo dỡ</strong> (mặc định 7 ngày, tối đa 3 lần), nhắc hạn và kiểm tra lại. Hộ dân chống đối thì lập biên bản ngay.</li>
+      <li>Hậu kiểm không đạt, hoặc quá hạn sau 3 lần nhắc, hồ sơ chuyển sang <strong>Đề xuất cưỡng chế</strong>.</li>
+      <li>Hộ dân xây tiếp sau quyết định thì Admin lập quyết định mới theo khoản 12 trong cùng hồ sơ.</li>
+      <li>Vị trí bị báo hiện thành chấm đỏ trên bản đồ, lấy từ GPS của điện thoại.</li>
+    </ul>
+  </div>
+
   <h2 id="he-thong">1. Hệ thống là gì</h2>
   <p>QuyHoạch AI giúp phát hiện và xử lý vi phạm trật tự xây dựng. Có hai nguồn phát hiện:</p>
   <ul>
@@ -87,8 +99,8 @@
     <tbody>
       <tr><td><strong>Người dân</strong></td><td>App</td><td>Gửi phản ánh (tối đa 5 ảnh, GPS), xem tiến độ. Nếu là người vi phạm: xem quyết định, báo cáo khắc phục, nộp giấy phép.</td></tr>
       <tr><td><strong>Hệ thống AI</strong></td><td>Tự động, trên máy trạm AI</td><td>Tách mái nhà từ ảnh flycam, đối chiếu thửa đất, sinh nghi vấn.</td></tr>
-      <tr><td><strong>Cán bộ Quản lý</strong></td><td>Web quản trị và app</td><td>Tiền kiểm, giao việc, ra quyết định, yêu cầu hậu kiểm, đóng hồ sơ. Quản lý nghi vấn AI, đợt bay, danh mục vi phạm, người dùng.</td></tr>
-      <tr><td><strong>Cán bộ Xử lý</strong></td><td>App, tại hiện trường</td><td>Nhận việc, chụp ảnh, lập biên bản, ghi nhận "Vẫn tiếp tục thi công", hậu kiểm, kiểm tra sau cấp phép.</td></tr>
+      <tr><td><strong>Admin</strong></td><td>Web quản trị và app</td><td>Tiền kiểm, giao việc, ra quyết định, yêu cầu hậu kiểm, đóng hồ sơ. Quản lý nghi vấn AI, đợt bay, danh mục vi phạm, người dùng.</td></tr>
+      <tr><td><strong>Cán bộ khu vực</strong></td><td>App, tại hiện trường</td><td>Nhận việc, chụp ảnh, lập biên bản, ghi nhận "Vẫn tiếp tục thi công", hậu kiểm, kiểm tra sau cấp phép.</td></tr>
     </tbody>
   </table>
   <div class="note">Người phản ánh <strong>không</strong> thấy tên người vi phạm và mức phạt. Người vi phạm chỉ thấy quyết định trên app khi số điện thoại trong biên bản trùng số điện thoại tài khoản của họ. Nếu không trùng, cán bộ nhập thay.</div>
@@ -99,12 +111,12 @@ flowchart TD
   subgraph G1["Giai đoạn 1 — Phát hiện và Tiền kiểm"]
     B1["1. Người dân gửi phản ánh"]
     B2["2. AI gửi cảnh báo nghi ngờ"]
-    B3["3. Tiền kiểm online<br/>Cán bộ Quản lý"]
+    B3["3. Tiền kiểm online<br/>Admin"]
     B4["4. Không vi phạm: đóng hồ sơ"]
     B5["5. Lập phiếu giao việc"]
   end
   subgraph G2["Giai đoạn 2 — Kiểm tra thực địa và Lập biên bản"]
-    B6["6. Nhận việc, đến hiện trường<br/>Cán bộ Xử lý"]
+    B6["6. Nhận việc, đến hiện trường<br/>Cán bộ khu vực"]
     B7["7. Chụp ảnh bằng chứng"]
     B8["8. Lập biên bản, yêu cầu<br/>chấm dứt vi phạm, gửi hồ sơ"]
   end
@@ -138,7 +150,7 @@ flowchart TD
   KT -->|Không phù hợp| PD
   PD --> B11
   B11 --> B12 --> B13 --> B14 --> B15
-  B15 -->|Không đạt| B11
+  B15 -->|Không đạt| CC["Đề xuất cưỡng chế"]
   B15 -->|Đạt| B16
   B8 -.->|Vẫn tiếp tục thi công| C5["Case 5: khoản 11<br/>hoặc khoản 12 sau quyết định"]
   </div>
@@ -147,20 +159,20 @@ flowchart TD
     <thead><tr><th>Giai đoạn</th><th>Bước</th><th>Ai làm</th><th>Trạng thái hồ sơ sau bước</th></tr></thead>
     <tbody>
       <tr><td rowspan="5">1. Phát hiện và Tiền kiểm</td><td>1. Gửi phản ánh vi phạm</td><td>Người dân</td><td>Tiếp nhận</td></tr>
-      <tr><td>2. Gửi cảnh báo điểm nghi ngờ (nút "Mở hồ sơ tiền kiểm" ở trang Nghi vấn AI)</td><td>AI, Cán bộ Quản lý mở hồ sơ</td><td>Tiếp nhận</td></tr>
-      <tr><td>3. Tiền kiểm online: thửa đất, quy hoạch, giấy phép, hồ sơ trùng thửa</td><td>Cán bộ Quản lý</td><td>Đã tiền kiểm</td></tr>
-      <tr><td>4. Không vi phạm: đóng hồ sơ</td><td>Cán bộ Quản lý</td><td>Không vi phạm - đã đóng</td></tr>
-      <tr><td>5. Lập phiếu giao việc (chọn cán bộ, hạn)</td><td>Cán bộ Quản lý</td><td>Đã giao việc</td></tr>
-      <tr><td rowspan="3">2. Kiểm tra thực địa và Lập biên bản</td><td>6. Nhận việc, đến hiện trường</td><td>Cán bộ Xử lý</td><td>Đang kiểm tra thực địa</td></tr>
-      <tr><td>7. Thu thập bằng chứng (ảnh)</td><td>Cán bộ Xử lý</td><td>Đang kiểm tra thực địa</td></tr>
-      <tr><td>8. Lập biên bản, yêu cầu chấm dứt hành vi, gửi hồ sơ</td><td>Cán bộ Xử lý</td><td>Chờ ra quyết định</td></tr>
-      <tr><td rowspan="4">3. Ban hành quyết định và Xử lý</td><td>9. Rà soát, áp mức phạt (hoặc trả lại bổ sung)</td><td>Cán bộ Quản lý</td><td>Chờ ra quyết định, hoặc quay lại Đang kiểm tra thực địa</td></tr>
-      <tr><td>10. Ban hành quyết định xử phạt, yêu cầu khắc phục</td><td>Cán bộ Quản lý</td><td>Chờ khắc phục, hoặc Chờ cấp/điều chỉnh giấy phép</td></tr>
+      <tr><td>2. Gửi cảnh báo điểm nghi ngờ (nút "Mở hồ sơ tiền kiểm" ở trang Nghi vấn AI)</td><td>AI, Admin mở hồ sơ</td><td>Tiếp nhận</td></tr>
+      <tr><td>3. Tiền kiểm online: thửa đất, quy hoạch, giấy phép, hồ sơ trùng thửa</td><td>Admin</td><td>Đã tiền kiểm</td></tr>
+      <tr><td>4. Không vi phạm: đóng hồ sơ</td><td>Admin</td><td>Không vi phạm - đã đóng</td></tr>
+      <tr><td>5. Lập phiếu giao việc (chọn cán bộ, hạn)</td><td>Admin</td><td>Đã giao việc</td></tr>
+      <tr><td rowspan="3">2. Kiểm tra thực địa và Lập biên bản</td><td>6. Nhận việc, đến hiện trường</td><td>Cán bộ khu vực</td><td>Đang kiểm tra thực địa</td></tr>
+      <tr><td>7. Thu thập bằng chứng (ảnh)</td><td>Cán bộ khu vực</td><td>Đang kiểm tra thực địa</td></tr>
+      <tr><td>8. Lập biên bản, yêu cầu chấm dứt hành vi, gửi hồ sơ</td><td>Cán bộ khu vực</td><td>Chờ ra quyết định</td></tr>
+      <tr><td rowspan="4">3. Ban hành quyết định và Xử lý</td><td>9. Rà soát, áp mức phạt (hoặc trả lại bổ sung)</td><td>Admin</td><td>Chờ ra quyết định, hoặc quay lại Đang kiểm tra thực địa</td></tr>
+      <tr><td>10. Ban hành quyết định xử phạt, yêu cầu khắc phục</td><td>Admin</td><td>Chờ khắc phục, hoặc Chờ cấp/điều chỉnh giấy phép</td></tr>
       <tr><td>11. Nộp phạt, thực hiện khắc phục</td><td>Người vi phạm</td><td>—</td></tr>
       <tr><td>12. Báo cáo kết quả khắc phục</td><td>Người vi phạm (hoặc cán bộ nhập thay)</td><td>Đã báo cáo khắc phục</td></tr>
-      <tr><td rowspan="3">4. Hậu kiểm và Đóng hồ sơ</td><td>13. Yêu cầu xác minh hiện trạng</td><td>Cán bộ Quản lý</td><td>Chờ hậu kiểm</td></tr>
-      <tr><td>14–15. Hậu kiểm thực địa, trả kết quả</td><td>Cán bộ Xử lý</td><td>Hậu kiểm đạt, hoặc Chờ khắc phục nếu không đạt</td></tr>
-      <tr><td>16. Đóng hồ sơ lưu trữ</td><td>Cán bộ Quản lý</td><td>Đã đóng hồ sơ</td></tr>
+      <tr><td rowspan="3">4. Hậu kiểm và Đóng hồ sơ</td><td>13. Yêu cầu xác minh hiện trạng</td><td>Admin</td><td>Chờ hậu kiểm</td></tr>
+      <tr><td>14–15. Hậu kiểm thực địa, trả kết quả</td><td>Cán bộ khu vực</td><td>Hậu kiểm đạt, hoặc Đề xuất cưỡng chế nếu không đạt</td></tr>
+      <tr><td>16. Đóng hồ sơ lưu trữ</td><td>Admin</td><td>Đã đóng hồ sơ</td></tr>
     </tbody>
   </table>
 
@@ -168,7 +180,7 @@ flowchart TD
   <p>Áp dụng cho Case 1 (không phép) và Case 2 (sai phép) khi công trình <strong>còn đang thi công</strong>. Sau quyết định, hồ sơ chuyển sang "Chờ cấp/điều chỉnh giấy phép".</p>
   <ul>
     <li>Người vi phạm có <strong>35 ngày</strong> (nhà ở riêng lẻ) hoặc <strong>120 ngày</strong> (công trình phải lập Báo cáo KT-KT hoặc Báo cáo NCKT) để được cấp hoặc điều chỉnh giấy phép.</li>
-    <li>Có giấy phép: Cán bộ Xử lý kiểm tra hiện trạng trong <strong>5 ngày</strong>. Phù hợp thì đạt. Không phù hợp thì buộc phá dỡ trong <strong>15 ngày</strong>.</li>
+    <li>Có giấy phép: Cán bộ khu vực kiểm tra hiện trạng trong <strong>5 ngày</strong>. Phù hợp thì đạt. Không phù hợp thì buộc phá dỡ trong <strong>15 ngày</strong>.</li>
     <li>Hết hạn hoặc không được cấp: buộc tự phá dỡ trong <strong>15 ngày</strong>.</li>
   </ul>
 
@@ -176,11 +188,11 @@ flowchart TD
   <p>Cán bộ bấm <strong>"Vẫn tiếp tục thi công"</strong> sau khi đã lập biên bản.</p>
   <ul>
     <li>Trước khi có quyết định: hồ sơ chuyển sang hành vi "Tiếp tục xây dựng sau khi đã bị lập biên bản" (khoản 11).</li>
-    <li>Sau khi đã có quyết định: ghi nhận theo khoản 12 (khung phạt cao hơn).</li>
+    <li>Sau khi đã có quyết định: Admin lập quyết định mới theo khoản 12 (khung phạt cao hơn).</li>
   </ul>
 
-  <h3>Vòng "Không đạt"</h3>
-  <p>Ở bước 15, nếu hậu kiểm <strong>không đạt</strong>, hồ sơ quay về "Chờ khắc phục". Người vi phạm khắc phục tiếp và báo cáo lại (bước 11–12). Vòng này lặp đến khi đạt.</p>
+  <h3>Khi hậu kiểm không đạt</h3>
+  <p>Ở bước 15, nếu hậu kiểm không đạt, hồ sơ chuyển sang <strong>Đề xuất cưỡng chế</strong> và báo cho Admin. Cưỡng chế xong, Admin ghi kết quả rồi đóng hồ sơ.</p>
 
   <h2 id="vi-pham">4. Năm trường hợp vi phạm và khung phạt</h2>
   <p>Theo Điều 25 Nghị định 339/2026/NĐ-CP. Đơn vị: <strong>triệu đồng</strong>. Cá nhân bị phạt bằng <strong>một nửa</strong> tổ chức (Điều 4 khoản 4).</p>
@@ -195,7 +207,7 @@ flowchart TD
       <tr><td>3</td><td>Không đúng quy hoạch</td><td class="num">80–100</td><td class="num">100–120</td><td class="num">160–180</td><td class="num">180–200</td><td>Buộc phá dỡ</td><td>k9, k14</td></tr>
       <tr><td>4</td><td>Cơi nới, lấn chiếm</td><td class="num">80–100</td><td class="num">100–120</td><td class="num">180–200</td><td class="num">200–220</td><td>Buộc phá dỡ phần vi phạm</td><td>k10, k14</td></tr>
       <tr><td>5</td><td>Tiếp tục sau khi đã lập biên bản</td><td class="num">60–80</td><td class="num">80–100</td><td class="num">400–500</td><td class="num">500–600</td><td>Theo hành vi gốc. Bổ sung: tước giấy phép 3–12 tháng, tịch thu tang vật</td><td>k11, k13, k14</td></tr>
-      <tr><td>—</td><td>Tái phạm sau quyết định (khoản 12)</td><td class="num">80–100</td><td class="num">100–120</td><td class="num">400–800</td><td class="num">800–1.000</td><td>Theo hành vi gốc</td><td>k12</td></tr>
+      <tr><td>—</td><td>Tiếp tục xây sau quyết định (khoản 12)</td><td class="num">80–100</td><td class="num">100–120</td><td class="num">400–800</td><td class="num">800–1.000</td><td>Theo hành vi gốc</td><td>k12</td></tr>
     </tbody>
   </table>
 
@@ -208,7 +220,7 @@ flowchart TD
       <tr><td>3</td><td>Không đúng quy hoạch</td><td class="num">40–50</td><td class="num">50–60</td><td class="num">80–90</td><td class="num">90–100</td></tr>
       <tr><td>4</td><td>Cơi nới, lấn chiếm</td><td class="num">40–50</td><td class="num">50–60</td><td class="num">90–100</td><td class="num">100–110</td></tr>
       <tr><td>5</td><td>Tiếp tục sau khi đã lập biên bản</td><td class="num">30–40</td><td class="num">40–50</td><td class="num">200–250</td><td class="num">250–300</td></tr>
-      <tr><td>—</td><td>Tái phạm sau quyết định (khoản 12)</td><td class="num">40–50</td><td class="num">50–60</td><td class="num">200–400</td><td class="num">400–500</td></tr>
+      <tr><td>—</td><td>Tiếp tục xây sau quyết định (khoản 12)</td><td class="num">40–50</td><td class="num">50–60</td><td class="num">200–400</td><td class="num">400–500</td></tr>
     </tbody>
   </table>
 
@@ -226,14 +238,14 @@ flowchart TD
       <tr><td>Nhà mới xuất hiện</td><td>1. Không phép; thành 2. Sai phép nếu thửa đã có giấy phép</td></tr>
     </tbody>
   </table>
-  <p>Cán bộ Quản lý xác nhận gợi ý ở bước tiền kiểm. Cán bộ Xử lý có thể điều chỉnh khi lập biên bản.</p>
+  <p>Admin xác nhận gợi ý ở bước tiền kiểm. Cán bộ khu vực có thể điều chỉnh khi lập biên bản.</p>
 
   <h2 id="dia-chi">5. Địa chỉ truy cập và tài khoản demo</h2>
   <table>
     <thead><tr><th>Thành phần</th><th>Địa chỉ</th><th>Ai dùng</th></tr></thead>
     <tbody>
-      <tr><td>Web quản trị</td><td><a href="https://quyhoach-web.vercel.app">https://quyhoach-web.vercel.app</a></td><td>Cán bộ Quản lý</td></tr>
-      <tr><td>App (bản chạy trên trình duyệt)</td><td><a href="https://quyhoach-citizen.vercel.app">https://quyhoach-citizen.vercel.app</a></td><td>Người dân, Cán bộ Xử lý, Cán bộ Quản lý</td></tr>
+      <tr><td>Web quản trị</td><td><a href="https://quyhoach-web.vercel.app">https://quyhoach-web.vercel.app</a></td><td>Admin</td></tr>
+      <tr><td>App (bản chạy trên trình duyệt)</td><td><a href="https://quyhoach-citizen.vercel.app">https://quyhoach-citizen.vercel.app</a></td><td>Người dân, Cán bộ khu vực, Admin</td></tr>
       <tr><td>Kiểm tra API</td><td><a href="https://quyhoach-api.vercel.app/health">https://quyhoach-api.vercel.app/health</a></td><td>Kỹ thuật</td></tr>
     </tbody>
   </table>
@@ -244,8 +256,8 @@ flowchart TD
     <thead><tr><th>Tên hiển thị</th><th>Vai trò</th><th>Email</th></tr></thead>
     <tbody>
       <tr><td>Nguyễn Văn An</td><td>Người dân</td><td><code>citizen@quyhoach.vn</code></td></tr>
-      <tr><td>Phạm Văn Thực</td><td>Cán bộ Xử lý</td><td><code>manager@quyhoach.vn</code></td></tr>
-      <tr><td>Trần Văn Quản</td><td>Cán bộ Quản lý</td><td><code>admin@quyhoach.vn</code></td></tr>
+      <tr><td>Phạm Văn Thực</td><td>Cán bộ khu vực</td><td><code>manager@quyhoach.vn</code></td></tr>
+      <tr><td>Trần Văn Quản</td><td>Admin</td><td><code>admin@quyhoach.vn</code></td></tr>
     </tbody>
   </table>
 
@@ -257,14 +269,14 @@ flowchart TD
       <a class="btn" href="HUONG-DAN-NGUOI-DAN.html">Hướng dẫn Người dân</a>
     </article>
     <article class="guide-card">
-      <h3>Cán bộ Xử lý</h3>
+      <h3>Cán bộ khu vực</h3>
       <p>Làm trên app tại hiện trường: nhận việc, lập biên bản, hậu kiểm, kiểm tra sau cấp phép.</p>
-      <a class="btn" href="HUONG-DAN-CAN-BO-XU-LY.html">Hướng dẫn Cán bộ Xử lý</a>
+      <a class="btn" href="HUONG-DAN-CAN-BO-XU-LY.html">Hướng dẫn Cán bộ khu vực</a>
     </article>
     <article class="guide-card">
-      <h3>Cán bộ Quản lý</h3>
+      <h3>Admin</h3>
       <p>Làm trên web quản trị (hoặc app): tiền kiểm, giao việc, ra quyết định, hậu kiểm, đóng hồ sơ; nghi vấn AI, đợt bay, danh mục, người dùng.</p>
-      <a class="btn" href="HUONG-DAN-CAN-BO-QUAN-LY.html">Hướng dẫn Cán bộ Quản lý</a>
+      <a class="btn" href="HUONG-DAN-CAN-BO-QUAN-LY.html">Hướng dẫn Admin</a>
     </article>
     <article class="guide-card">
       <h3>Kỹ thuật, vận hành</h3>

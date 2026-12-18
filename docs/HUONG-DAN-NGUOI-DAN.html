@@ -77,6 +77,17 @@
     </ol>
   </nav>
 
+  <div id="moi">
+    <h2>Phần mới từ tháng 12/2026</h2>
+    <p>Một số hình chụp trong tài liệu là giao diện trước bản cập nhật này. Khi khác nhau, làm theo phần dưới đây.</p>
+    <ul>
+      <li><strong>Phải có tọa độ GPS.</strong> App lấy vị trí khi bạn mở form báo cáo. Hãy dùng điện thoại, đứng tại điểm sai phạm và cho phép truy cập vị trí. Không có tọa độ thì không gửi được.</li>
+      <li>Chọn <strong>Người phản ánh</strong>: Người dân hoặc Ấp.</li>
+      <li>Nút <strong>Bản đồ</strong> ở Trang chủ hiện chấm đỏ tại các điểm bạn đã báo và đang được xử lý. Bạn không thấy điểm của người khác.</li>
+      <li>Nếu bạn là người vi phạm và báo <strong>Đã nộp phạt</strong> thì phải kèm ảnh biên lai.</li>
+    </ul>
+  </div>
+
   <p>Tài liệu này dành cho tài khoản <strong>Người dân</strong>. Thanh dưới màn hình có 3 mục: <strong>Trang chủ · Thông báo · Cá nhân</strong>.</p>
   <p>Toàn bộ quy trình 16 bước: xem <a href="HUONG-DAN-TONG-QUAN.html">Hướng dẫn tổng quan</a>.</p>
 
@@ -107,7 +118,7 @@
       <tbody>
         <tr><td>Phân tích thông minh</td><td>So sánh ảnh quy hoạch và ảnh viễn thám bằng AI</td></tr>
         <tr><td>Báo cáo</td><td>Gửi phản ánh vi phạm xây dựng</td></tr>
-        <tr><td>Nhà đã xác nhận</td><td>Xem các công trình cán bộ đã xác nhận từ ảnh flycam</td></tr>
+        <tr><td>Bản đồ</td><td>Xem chấm đỏ tại các điểm bạn đã báo</td></tr>
         <tr><td>Nhà ở xã hội</td><td>Danh sách dự án theo khu vực</td></tr>
         <tr><td>Tra cứu chuyên sâu</td><td>Giấy phép xây dựng, Văn bản pháp luật, Thủ tục hành chính</td></tr>
         <tr><td>Quyết định xử phạt của tôi</td><td>Chỉ hiện khi bạn là người vi phạm trong một hồ sơ (xem phần 4)</td></tr>
@@ -211,7 +222,7 @@ flowchart TD
   LOAI -->|Khắc phục, nộp phạt| KP["Nộp phạt, khắc phục"]
   KP --> BC["Gửi báo cáo khắc phục kèm ảnh"]
   BC --> HK["Cán bộ hậu kiểm"]
-  HK -->|Không đạt| KP
+  HK -->|Không đạt| CC["Đề xuất cưỡng chế"]
   HK -->|Đạt| DONG["Hồ sơ đóng"]
   LOAI -->|Điều 85: xin giấy phép| GP["Xin cấp/điều chỉnh giấy phép<br/>35 hoặc 120 ngày"]
   GP --> NGP["Nộp giấy phép trên app"]
@@ -244,11 +255,11 @@ flowchart TD
     <ol>
       <li>Nộp phạt và thực hiện biện pháp khắc phục ghi trong quyết định (ví dụ: phá dỡ phần vi phạm).</li>
       <li>Mở hồ sơ. Ở mục <strong>Việc cần làm</strong>, bấm <strong>Báo cáo kết quả khắc phục</strong>.</li>
-      <li>Bật <strong>Đã nộp phạt</strong> nếu đã nộp. Có thể gắn <strong>ảnh biên lai nộp phạt</strong> (1 ảnh).</li>
+      <li>Bật <strong>Đã nộp phạt</strong> nếu đã nộp. Khi đó bắt buộc gắn ảnh biên lai (1 ảnh).</li>
       <li>Gắn <strong>ảnh hiện trạng sau khắc phục</strong>: bắt buộc, từ 1 đến 5 ảnh.</li>
       <li>Ghi chú nếu cần. Bấm <strong>Gửi báo cáo khắc phục</strong>.</li>
     </ol>
-    <p>Sau đó Cán bộ Quản lý yêu cầu hậu kiểm. Cán bộ Xử lý ra hiện trường kiểm tra. Nếu <strong>không đạt</strong>, hồ sơ quay lại bước khắc phục và bạn gửi báo cáo lại.</p>
+    <p>Sau đó Admin yêu cầu hậu kiểm. Cán bộ khu vực ra hiện trường kiểm tra. Nếu không đạt, hồ sơ chuyển sang đề xuất cưỡng chế.</p>
   </div>
 
   <div class="feature">
@@ -262,7 +273,7 @@ flowchart TD
       <li>Làm thủ tục xin cấp hoặc điều chỉnh giấy phép tại cơ quan có thẩm quyền.</li>
       <li>Khi có giấy phép, mở hồ sơ, bấm <strong>Nộp giấy phép được cấp/điều chỉnh</strong>.</li>
       <li>Nhập <strong>Số giấy phép xây dựng</strong>. Bấm <strong>Nộp giấy phép</strong>.</li>
-      <li>Cán bộ Xử lý kiểm tra hiện trạng trong <strong>5 ngày</strong>. Phù hợp thì hồ sơ đạt. Không phù hợp thì bạn phải tự phá dỡ trong <strong>15 ngày</strong>.</li>
+      <li>Cán bộ khu vực kiểm tra hiện trạng trong <strong>5 ngày</strong>. Phù hợp thì hồ sơ đạt. Không phù hợp thì bạn phải tự phá dỡ trong <strong>15 ngày</strong>.</li>
     </ol>
     <div class="note">Hết hạn hoặc không được cấp phép: bạn phải tự phá dỡ trong 15 ngày, sau đó gửi báo cáo khắc phục như mục 4.2.</div>
   </div>
