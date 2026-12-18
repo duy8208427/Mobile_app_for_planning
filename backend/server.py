@@ -1,7 +1,7 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header, Request
 from dotenv import load_dotenv
 from fastapi.responses import JSONResponse
-from pymongo.errors import OperationFailure
+from pymongo.errors import DuplicateKeyError, OperationFailure
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
@@ -38,6 +38,8 @@ app = FastAPI(title="QuyHoạch AI API")
 @app.exception_handler(OperationFailure)
 async def on_db_failure(_request: Request, exc: OperationFailure):
     """Say it plainly when the database is full instead of a bare 500 (shown as 'no connection')."""
+    if isinstance(exc, DuplicateKeyError) and "email" in ((exc.details or {}).get("keyPattern") or {}):
+        return JSONResponse(status_code=400, content={"detail": "Email đã được sử dụng"})
     logging.getLogger(__name__).error("MongoDB: %s", exc, exc_info=exc)
     if "space quota" in str(exc):
         return JSONResponse(status_code=507, content={
@@ -976,15 +978,18 @@ async def seed_data():
         existing = await db.users.find_one({"email": demo["email"]})
         password_hash = hash_password(demo["password"])
         if not existing:
-            await db.users.insert_one({
-                "id": str(uuid.uuid4()),
-                "email": demo["email"],
-                "password_hash": password_hash,
-                "full_name": demo["full_name"],
-                "phone": demo["phone"],
-                "role": demo["role"],
-                "created_at": now_utc(),
-            })
+            try:
+                await db.users.insert_one({
+                    "id": str(uuid.uuid4()),
+                    "email": demo["email"],
+                    "password_hash": password_hash,
+                    "full_name": demo["full_name"],
+                    "phone": demo["phone"],
+                    "role": demo["role"],
+                    "created_at": now_utc(),
+                })
+            except DuplicateKeyError:
+                pass  # another instance starting at the same moment created it
         elif reset_demo:
             await db.users.update_one(
                 {"email": demo["email"]},
@@ -1245,9 +1250,18 @@ async def ensure_case_indexes():
     await db.permits.create_index([("so_to", 1), ("so_thua", 1)])
 
 
+async def ensure_unique_email():
+    """One account per email. Several instances seeding at once used to create duplicates."""
+    try:
+        await db.users.create_index("email", unique=True)
+    except OperationFailure:
+        logging.getLogger(__name__).exception("users.email is not unique: remove the duplicate accounts")
+
+
 @app.on_event("startup")
 async def on_startup():
     try:
+        await ensure_unique_email()
         await seed_data()
         await seed_planning_data()
         await ensure_case_indexes()

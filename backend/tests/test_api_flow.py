@@ -315,3 +315,25 @@ def test_account_email_set_password_and_switch(api, who, monkeypatch):
     assert not sent and len(ok(api.get("/api/notifications", headers=headers))) == before + 1  # in-app still arrives
     assert ok(api.post(f"/api/admin/users/{user['id']}/account-email", headers=who["admin"]))["account_email"] == "off"
     ok(api.put("/api/admin/settings/email", headers=who["admin"], json={"enabled": True}))
+
+
+def test_one_account_per_email(api, who, db):
+    import asyncio as aio
+    import server
+    assert db.users.index_information()["email_1"]["unique"]
+    db.users.delete_one({"email": "citizen@quyhoach.vn"})
+
+    async def three_instances():
+        await aio.gather(*(server.seed_data() for _ in range(3)))
+    api.portal.call(three_instances)
+    assert db.users.count_documents({"email": "citizen@quyhoach.vn"}) == 1
+    # Two requests that both passed the "already used" check
+    same = {"email": "trung@example.com", "password": "Test@1234", "full_name": "Trùng"}
+
+    async def twice():
+        return await aio.gather(*(server.register(server.RegisterRequest(**same)) for _ in range(2)),
+                                return_exceptions=True)
+    results = api.portal.call(twice)
+    assert sum(isinstance(r, Exception) for r in results) == 1
+    assert db.users.count_documents({"email": "trung@example.com"}) == 1
+    assert api.post("/api/auth/register", json=same).status_code == 400
