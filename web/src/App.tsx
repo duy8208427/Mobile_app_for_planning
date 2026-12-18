@@ -3,6 +3,7 @@ import { AdminRoute } from "./auth/AdminRoute";
 import { AuthProvider } from "./auth/AuthContext";
 import { AdminLayout } from "./components/AdminLayout";
 import { DashboardPage } from "./pages/DashboardPage";
+import { SetPasswordPage } from "./pages/SetPasswordPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MapPage } from "./pages/MapPage";
 import { CaseDetailPage } from "./pages/CaseDetailPage";
@@ -19,6 +20,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/set-password" element={<SetPasswordPage />} />
           <Route path="/" element={<Navigate to="/admin" replace />} />
           <Route element={<AdminRoute />}>
             <Route element={<AdminLayout />}>

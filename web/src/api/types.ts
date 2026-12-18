@@ -15,6 +15,8 @@ export interface User {
   role: UserRole;
   phone?: string | null;
   wards?: string[];
+  ward_names?: Record<string, string>;
+  account_email?: "sent" | "off" | "not_configured" | "demo" | "failed" | null;
   locked?: boolean;
   created_at: string;
 }
@@ -22,6 +24,23 @@ export interface User {
 export interface Ward {
   code: string;
   name: string;
+  province?: string;
+}
+
+export interface AdminUnits {
+  provinces: { code: string; name: string }[];
+  default_province: string;
+}
+
+export interface ProvinceWard extends Ward {
+  has_parcels: boolean;
+}
+
+export interface EmailSettings {
+  enabled: boolean;
+  configured: boolean;
+  updated_at?: string | null;
+  updated_by?: string | null;
 }
 
 export interface UserAuditEntry {
@@ -52,7 +71,7 @@ export interface DeadlineSettings {
 
 export interface DeadlineHistory {
   id: string;
-  changes: { key: string; label: string; old: number; new: number }[];
+  changes: { key: string; label: string; old: number | string; new: number | string }[];
   by_name: string;
   at: string;
 }

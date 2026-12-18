@@ -16,7 +16,9 @@ Hệ thống có đúng 3 vai trò.
 
 Người vi phạm được nhập trong biên bản. Nếu số điện thoại trùng với một tài khoản người dân, người đó nhận quyết định trên app và tự gửi báo cáo khắc phục. Nếu không, cán bộ nhập thay.
 
-Mã xã/phường lấy từ trường `MaPhuongXa` của dữ liệu thửa đất. Admin đặt tên ở **Cấu hình → Xã/phường**, rồi phân cho cán bộ ở **Người dùng**.
+Dữ liệu thửa đất mang mã xã cũ (trường `MaPhuongXa`). Hệ thống tự đổi sang xã/phường mới từ 1/7/2025 theo `backend/assets/admin_units.json` (34 tỉnh/thành, 3.321 xã/phường). Admin phân khu vực cho cán bộ ở **Người dùng**: chọn tỉnh/thành, rồi chọn xã/phường.
+
+Email gửi tới địa chỉ của từng tài khoản: thông tin tài khoản mới, giao việc, nhắc hạn, đề xuất cưỡng chế. Admin bật/tắt ở **Cấu hình → Gửi email**; khi tắt vẫn có thông báo trong app.
 
 ## Đối chiếu 7 bước nghiệp vụ
 

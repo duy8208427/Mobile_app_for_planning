@@ -12,6 +12,7 @@ from pydantic import BaseModel
 import case_flow as flow
 import deadlines
 import samples
+import admin_units
 from notifier import DEMO_EMAILS
 from photo_store import FILE_MIMES, REF, PhotoError, check_payload
 
@@ -130,10 +131,9 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
         return store.hydrate(shaped, api_base(request))
 
     async def add_ward_names(rows: list[dict]) -> None:
-        names = {w["code"]: w.get("name") for w in await db.wards.find({}, {"_id": 0}).to_list(2000)}
         for row in rows:
             code = row.get("ward_code")
-            row["ward_name"] = (names.get(code) or f"Mã {code}") if code else None
+            row["ward_name"] = admin_units.name(code) if code else None
 
     async def admin_ids() -> list[str]:
         rows = await db.users.find({"role": "admin"}, {"_id": 0, "id": 1}).to_list(200)
@@ -166,7 +166,7 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
                                           "$maxDistance": 500}}},
             {"_id": 0, "MaPhuongXa": 1},
         )
-        return str(near["MaPhuongXa"]) if near and near.get("MaPhuongXa") else None
+        return admin_units.current((near or {}).get("MaPhuongXa"))
 
     async def backfill_wards() -> None:
         """Cases opened before communes existed."""
@@ -210,7 +210,7 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
             doc.setdefault("loai_dat", parcel.get("loai_dat") or parcel.get("KyHieuLoaiDat"))
             doc.setdefault("parcel_id", parcel.get("id"))
         if not doc.get("ward_code"):
-            doc["ward_code"] = (str(parcel["MaPhuongXa"]) if parcel and parcel.get("MaPhuongXa")
+            doc["ward_code"] = (admin_units.current(parcel["MaPhuongXa"]) if parcel and parcel.get("MaPhuongXa")
                                 else await ward_at(doc.get("longitude"), doc.get("latitude")))
         await db.cases.insert_one(doc)
         doc.pop("_id", None)
@@ -509,7 +509,7 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
             "loai_dat": v.get("loai_dat") or v.get("KyHieuLoaiDat"),
             "area_m2": v.get("area_m2"),
             "geometry": v.get("geometry"),
-            "ward_code": str(v["MaPhuongXa"]) if v.get("MaPhuongXa") else None,
+            "ward_code": admin_units.current(v.get("MaPhuongXa")),
             "photos": [],
             "aerial_photos": [{"id": uuid.uuid4().hex, "image": v["thumbnail_url"], "note": "Ảnh từ đợt bay",
                                "sample": False, "by_name": "AI", "at": now_utc()}] if v.get("thumbnail_url") else [],
@@ -609,7 +609,8 @@ def create_case_router(db, get_current_user, require_staff, require_admin, now_u
         }
         if action in messages:
             targets, title, body = messages[action]
-            await notify([t for t in targets if t and t != user.get("id")], title, body, updated)
+            channels = ("in_app", "email") if action in ("assign", "reassign", "request_reinspection") else ("in_app",)
+            await notify([t for t in targets if t and t != user.get("id")], title, body, updated, channels=channels)
         if proposed and not (case["status"] == "de_xuat_cuong_che"):
             await notify(admins, "Đề xuất cưỡng chế", f"{code}: {updated['enforcement']['reason']}.", updated,
                          channels=("in_app", "email"))

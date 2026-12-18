@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, fetchWards, resetCatalog } from "../api/client";
-import type { DeadlineHistory, DeadlineSettings, Ward } from "../api/types";
+import { Link } from "react-router-dom";
+import type { DeadlineHistory, DeadlineSettings, EmailSettings, User, Ward } from "../api/types";
 import { Notice, Section, primaryBtn } from "../components/CaseUi";
 import { errMsg, formatDateTime } from "../lib/caseUtils";
 
@@ -146,48 +147,30 @@ function DeadlinesSection() {
 
 function WardsSection() {
   const [wards, setWards] = useState<Ward[]>([]);
-  const [names, setNames] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState("");
+  const [officers, setOfficers] = useState<User[]>([]);
+  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const apply = (rows: Ward[]) => {
-    setWards(rows);
-    setNames(Object.fromEntries(rows.map((w) => [w.code, w.name])));
-  };
   useEffect(() => {
-    fetchWards()
-      .then(apply)
+    Promise.all([fetchWards(), api<User[]>("/admin/users?role=manager")])
+      .then(([w, u]) => {
+        setWards(w);
+        setOfficers(u.filter((o) => !o.locked));
+      })
       .catch((e) => setMsg({ ok: false, text: errMsg(e, "Lỗi tải xã/phường") }));
   }, []);
 
-  const save = async (code: string) => {
-    setBusy(code);
-    setMsg(null);
-    try {
-      const w = await api<Ward>(`/admin/wards/${encodeURIComponent(code)}`, {
-        method: "PUT",
-        body: { name: names[code] || "" },
-      });
-      setWards((rows) => rows.map((r) => (r.code === code ? w : r)));
-      setNames((n) => ({ ...n, [code]: w.name }));
-      setMsg({ ok: true, text: `Đã lưu tên cho mã ${code}.` });
-    } catch (e) {
-      setMsg({ ok: false, text: errMsg(e, "Không lưu được") });
-    } finally {
-      setBusy("");
-    }
-  };
   const sync = async () => {
-    setBusy("sync");
+    setBusy(true);
     setMsg(null);
     try {
       const rows = await api<Ward[]>("/admin/wards/sync", { method: "POST" });
-      apply(rows);
-      setMsg({ ok: true, text: `Có ${rows.length} mã xã/phường trong dữ liệu thửa.` });
+      setWards(rows);
+      setMsg({ ok: true, text: `Có ${rows.length} xã/phường có dữ liệu thửa đất.` });
     } catch (e) {
       setMsg({ ok: false, text: errMsg(e, "Không cập nhật được") });
     } finally {
-      setBusy("");
+      setBusy(false);
     }
   };
 
@@ -195,42 +178,98 @@ function WardsSection() {
     <Section
       title="Xã/phường"
       aside={
-        <button type="button" onClick={sync} disabled={!!busy} className="text-xs text-primary underline">
-          {busy === "sync" ? "Đang cập nhật…" : "Lấy lại mã từ dữ liệu thửa"}
+        <button type="button" onClick={sync} disabled={busy} className="text-xs text-primary underline">
+          {busy ? "Đang cập nhật…" : "Cập nhật từ dữ liệu thửa"}
         </button>
       }
     >
       <p className="text-text-muted">
-        Mã lấy từ dữ liệu thửa đất. Đặt tên để dễ phân khu vực cho cán bộ ở mục Người dùng.
+        Các xã/phường đang có dữ liệu thửa đất, tên theo danh mục hành chính từ 1/7/2025. Phân cán bộ ở mục{" "}
+        <Link to="/admin/users" className="text-primary underline">
+          Người dùng
+        </Link>
+        .
       </p>
       {msg && (
         <div className="mt-3">
           <Notice tone={msg.ok ? "success" : "alert"}>{msg.text}</Notice>
         </div>
       )}
-      {wards.length === 0 && <p className="mt-3 text-text-muted">Chưa có mã xã/phường nào.</p>}
-      <ul className="mt-3 grid gap-3 md:grid-cols-2">
-        {wards.map((w) => (
-          <li key={w.code} className="flex items-center gap-2">
-            <span className="w-16 font-mono text-xs">{w.code}</span>
-            <input
-              value={names[w.code] ?? ""}
-              onChange={(e) => setNames((n) => ({ ...n, [w.code]: e.target.value }))}
-              placeholder="Tên xã/phường"
-              aria-label={`Tên xã/phường mã ${w.code}`}
-              className="min-w-0 flex-1 border border-border-subtle px-2 py-1.5"
-            />
-            <button
-              type="button"
-              disabled={!!busy || (names[w.code] ?? "") === w.name}
-              onClick={() => save(w.code)}
-              className="border border-border-strong px-3 py-1.5 disabled:opacity-40"
-            >
-              {busy === w.code ? "Đang lưu…" : "Lưu"}
-            </button>
-          </li>
-        ))}
+      <ul className="mt-3 grid gap-x-6 gap-y-2 md:grid-cols-2" data-testid="ward-list">
+        {wards.map((w) => {
+          const names = officers.filter((o) => o.wards?.includes(w.code)).map((o) => o.full_name);
+          return (
+            <li key={w.code} className="border-b border-border-subtle pb-2">
+              <p className="font-medium">{w.name}</p>
+              {names.length ? (
+                <p className="text-xs text-text-muted">{names.join(", ")}</p>
+              ) : (
+                <p className="text-xs text-accent-warning">Chưa có cán bộ phụ trách</p>
+              )}
+            </li>
+          );
+        })}
       </ul>
+    </Section>
+  );
+}
+
+function EmailSection() {
+  const [data, setData] = useState<EmailSettings | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api<EmailSettings>("/admin/settings/email")
+      .then(setData)
+      .catch((e) => setError(errMsg(e, "Không tải được cấu hình email")));
+  }, []);
+  const toggle = async (enabled: boolean) => {
+    setBusy(true);
+    setError("");
+    try {
+      setData(await api<EmailSettings>("/admin/settings/email", { method: "PUT", body: { enabled } }));
+    } catch (e) {
+      setError(errMsg(e, "Không lưu được"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title="Gửi email">
+      {error && <Notice tone="alert">{error}</Notice>}
+      {data && (
+        <>
+          <label className="flex items-center gap-3 font-medium">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={data.enabled}
+              disabled={busy}
+              onChange={(e) => toggle(e.target.checked)}
+              className="h-5 w-5"
+              data-testid="email-switch"
+            />
+            Gửi thông báo qua email: {data.enabled ? "Bật" : "Tắt"}
+          </label>
+          <p className="mt-2 text-text-muted">
+            Gửi tới email của từng tài khoản: thông tin tài khoản mới, giao việc cho cán bộ, nhắc hạn và đề xuất cưỡng
+            chế. Khi tắt, mọi người vẫn nhận thông báo trong ứng dụng.
+          </p>
+          {data.enabled && !data.configured && (
+            <div className="mt-3">
+              <Notice tone="warning">
+                Chưa có hộp thư gửi nên email chưa gửi được. Điền SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD,
+                SMTP_FROM trên Vercel, project quyhoach-api, rồi Redeploy.
+              </Notice>
+            </div>
+          )}
+          {data.updated_by && (
+            <p className="mt-2 text-xs text-text-muted">
+              {data.updated_by} đổi lúc {formatDateTime(data.updated_at)}
+            </p>
+          )}
+        </>
+      )}
     </Section>
   );
 }
@@ -330,6 +369,7 @@ export function SettingsPage() {
       <div className="mt-4 max-w-5xl space-y-6">
         <DeadlinesSection />
         <WardsSection />
+        <EmailSection />
         <RemindersSection />
         <StorageSection />
       </div>

@@ -15,6 +15,7 @@ import bcrypt
 import jwt
 import json
 import re
+import secrets
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -59,6 +60,8 @@ class UserPublic(BaseModel):
     phone: Optional[str] = None
     address: Optional[Address] = None
     wards: List[str] = []  # Cán bộ khu vực: mã xã/phường phụ trách
+    ward_names: dict[str, str] = {}
+    account_email: Optional[str] = None  # kết quả gửi email tài khoản, chỉ khi vừa gửi
     locked: bool = False
     created_at: datetime
 
@@ -89,7 +92,7 @@ class UpdateProfileRequest(BaseModel):
 
 class AdminUserCreate(BaseModel):
     email: EmailStr
-    password: str
+    password: str = ""  # trống: người dùng tự đặt qua link trong email
     full_name: str
     phone: Optional[str] = None
     role: Literal["citizen", "manager", "admin"] = "citizen"
@@ -235,6 +238,24 @@ def create_token(user_id: str, role: str) -> str:
     }
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
 
+class SetPasswordRequest(BaseModel):
+    token: str
+    password: str
+
+@api_router.post("/auth/set-password")
+async def set_password(payload: SetPasswordRequest):
+    """From the link in the account email. Works once: the link dies when the password changes."""
+    if len(payload.password) < 6:
+        raise HTTPException(status_code=400, detail="Mật khẩu phải có ít nhất 6 ký tự")
+    user = await account_mail.user_for(db, payload.token, JWT_SECRET)
+    if not user:
+        raise HTTPException(status_code=400, detail="Link đã dùng hoặc hết hạn. Nhờ Admin gửi lại email tài khoản.")
+    done = await db.users.update_one({"id": user["id"], "password_hash": user["password_hash"]},
+                                     {"$set": {"password_hash": hash_password(payload.password)}})
+    if not done.modified_count:
+        raise HTTPException(status_code=400, detail="Link đã dùng. Nhờ Admin gửi lại email tài khoản.")
+    return {"ok": True, "email": user["email"]}
+
 async def get_current_user(authorization: Optional[str] = Header(None)):
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Không có token")
@@ -288,6 +309,7 @@ def user_to_public(u: dict) -> dict:
         "phone": u.get("phone"),
         "address": u.get("address"),
         "wards": u.get("wards") or [],
+        "ward_names": {c: admin_units.name(c) for c in u.get("wards") or []},
         "locked": bool(u.get("locked")),
         "created_at": u["created_at"],
     }
@@ -750,7 +772,8 @@ async def audit_user(action: str, target: dict, admin: dict, changes: Optional[l
 
 async def check_wards(codes: List[str]) -> List[str]:
     codes = list(dict.fromkeys(codes))
-    if codes and await db.wards.count_documents({"code": {"$in": codes}}) != len(codes):
+    unknown = [c for c in codes if c not in admin_units.WARDS]
+    if unknown and await db.wards.count_documents({"code": {"$in": unknown}}) != len(unknown):
         raise HTTPException(status_code=400, detail="Có mã xã/phường không tồn tại.")
     return codes
 
@@ -788,15 +811,17 @@ async def create_user(payload: AdminUserCreate, admin=Depends(require_admin)):
     full_name = payload.full_name.strip()
     if not full_name:
         raise HTTPException(status_code=400, detail="Họ và tên không được để trống")
-    if not payload.password or len(payload.password) < 6:
+    if payload.password and len(payload.password) < 6:
         raise HTTPException(status_code=400, detail="Mật khẩu phải có ít nhất 6 ký tự")
+    if not payload.password and not await account_mail.available(_notifier):
+        raise HTTPException(status_code=400, detail="Email đang tắt hoặc chưa cấu hình, hãy nhập mật khẩu.")
     existing = await db.users.find_one({"email": email})
     if existing:
         raise HTTPException(status_code=400, detail="Email đã được sử dụng")
     user_doc = {
         "id": str(uuid.uuid4()),
         "email": email,
-        "password_hash": hash_password(payload.password),
+        "password_hash": hash_password(payload.password or secrets.token_urlsafe(32)),
         "full_name": full_name,
         "phone": payload.phone.strip() if isinstance(payload.phone, str) and payload.phone.strip() else payload.phone,
         "role": payload.role,
@@ -807,7 +832,18 @@ async def create_user(payload: AdminUserCreate, admin=Depends(require_admin)):
     await db.users.insert_one(user_doc)
     await audit_user("create", user_doc, admin,
                      [{"field": "Vai trò", "old": None, "new": ROLE_LABELS[payload.role]}])
-    return user_to_public(user_doc)
+    await _notifier.send([user_doc["id"]], "Tài khoản của bạn đã được tạo",
+                         f"Vai trò: {ROLE_LABELS[payload.role]}. Bạn có thể đổi mật khẩu trong mục Cá nhân.", {"id": None})
+    status = await account_mail.send(_notifier, user_doc, ROLE_LABELS[payload.role], JWT_SECRET)
+    return {**user_to_public(user_doc), "account_email": status}
+
+@api_router.post("/admin/users/{user_id}/account-email", response_model=UserPublic)
+async def resend_account_email(user_id: str, _admin=Depends(require_admin)):
+    target = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not target:
+        raise HTTPException(status_code=404, detail="Người dùng không tồn tại")
+    status = await account_mail.send(_notifier, target, ROLE_LABELS[target["role"]], JWT_SECRET)
+    return {**user_to_public(target), "account_email": status}
 
 @api_router.put("/admin/users/{user_id}", response_model=UserPublic)
 async def update_user(user_id: str, payload: AdminUserUpdate, admin=Depends(require_admin)):
@@ -874,7 +910,7 @@ async def update_user(user_id: str, payload: AdminUserUpdate, admin=Depends(requ
             if field == "role":
                 return ROLE_LABELS.get(value, value)
             if field == "wards":
-                return ", ".join(value or []) or "Chưa phân"
+                return ", ".join(admin_units.name(c) for c in value or []) or "Chưa phân"
             if field == "locked":
                 return "Có" if value else "Không"
             return value
@@ -1161,7 +1197,9 @@ async def seed_data():
 import deadlines
 from notifier import Notifier
 from photo_store import PhotoError, PhotoStore, check_payload
-from routers.settings import create_settings_router, sync_wards
+import account_mail
+import admin_units
+from routers.settings import create_settings_router, migrate_wards, sync_wards
 from routers.planning import create_planning_routers
 from routers.surveys import create_survey_router
 from routers.cases import create_case_router
@@ -1186,6 +1224,7 @@ async def seed_wards():
     await db.wards.create_index("code", unique=True)
     if await db.wards.count_documents({}) == 0:
         await sync_wards(db)
+    await migrate_wards(db)
     codes = [w["code"] for w in await db.wards.find({}, {"_id": 0, "code": 1}).to_list(2000)]
     if codes:
         await db.users.update_one({"email": "manager@quyhoach.vn", "role": "manager", "wards": {"$exists": False}},

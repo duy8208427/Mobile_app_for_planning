@@ -3,6 +3,7 @@ import asyncio
 import uuid
 from typing import List, Literal, Optional
 
+import admin_units
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
@@ -386,7 +387,7 @@ def create_planning_routers(db, get_current_user, require_admin, now_utc):
         if user.get("role") == "admin":
             return {}
         if user.get("role") == "manager":
-            return {"MaPhuongXa": {"$in": user.get("wards") or []}}
+            return {"MaPhuongXa": {"$in": admin_units.parcel_codes(user.get("wards") or [])}}
         return {"id": None}
 
     @violations_router.get("")

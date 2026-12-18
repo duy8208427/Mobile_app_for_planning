@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, fetchWards } from "../api/client";
+import { api } from "../api/client";
+import { WardPicker } from "../components/WardPicker";
 import { formatDateTime } from "../lib/caseUtils";
-import type { AdminUserCreate, AdminUserUpdate, User, UserAuditEntry, UserRole, Ward } from "../api/types";
+import type { AdminUserCreate, AdminUserUpdate, EmailSettings, User, UserAuditEntry, UserRole } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -17,6 +18,15 @@ const emptyForm = {
   role: "citizen" as UserRole,
   password: "",
   wards: [] as string[],
+  ward_names: {} as Record<string, string>,
+};
+
+const MAIL_RESULT: Record<string, string> = {
+  sent: "Đã gửi email thông tin tài khoản.",
+  off: "Chưa gửi email: Admin đang tắt gửi email trong Cấu hình.",
+  not_configured: "Chưa gửi email: hệ thống chưa có hộp thư gửi. Hãy báo trực tiếp cho người dùng.",
+  demo: "Tài khoản demo không nhận email.",
+  failed: "Không gửi được email. Kiểm tra địa chỉ email hoặc cấu hình hộp thư.",
 };
 
 const AUDIT_LABEL: Record<string, string> = {
@@ -37,12 +47,13 @@ export function UsersPage() {
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [wards, setWards] = useState<Ward[]>([]);
+  const [canEmail, setCanEmail] = useState(false);
+  const [notice, setNotice] = useState("");
   const [audit, setAudit] = useState<UserAuditEntry[] | null>(null);
 
   useEffect(() => {
-    fetchWards()
-      .then(setWards)
+    api<EmailSettings>("/admin/settings/email")
+      .then((s) => setCanEmail(s.enabled && s.configured))
       .catch(() => undefined);
   }, []);
 
@@ -76,6 +87,7 @@ export function UsersPage() {
     setSelected(null);
     setForm(emptyForm);
     setError("");
+    setNotice("");
   };
 
   const openUser = (u: User) => {
@@ -89,8 +101,10 @@ export function UsersPage() {
       role: u.role,
       password: "",
       wards: u.wards || [],
+      ward_names: u.ward_names || {},
     });
     setError("");
+    setNotice((u.account_email && MAIL_RESULT[u.account_email]) || "");
   };
 
   const onSubmit = async (e: FormEvent) => {
@@ -146,6 +160,20 @@ export function UsersPage() {
       load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Lỗi khóa tài khoản");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onSendAccount = async () => {
+    if (!selected) return;
+    setSaving(true);
+    setError("");
+    try {
+      const u = await api<User>(`/admin/users/${selected.id}/account-email`, { method: "POST" });
+      setNotice((u.account_email && MAIL_RESULT[u.account_email]) || "");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không gửi được email");
     } finally {
       setSaving(false);
     }
@@ -281,6 +309,7 @@ export function UsersPage() {
                 {creating ? "Thêm người dùng" : "Sửa người dùng"}
               </h2>
               {error && <p className="mt-4 text-sm text-accent-alert">{error}</p>}
+              {notice && <p className="mt-4 text-sm" role="status">{notice}</p>}
               <label className="mt-6 block text-sm font-medium">
                 Họ và tên
                 <input
@@ -329,42 +358,22 @@ export function UsersPage() {
                 </select>
               </label>
               {form.role === "manager" && (
-                <fieldset className="mt-4 border border-border-subtle p-3 text-sm">
-                  <legend className="px-1 font-medium">Xã/phường phụ trách</legend>
-                  {wards.length === 0 && <p className="text-text-muted">Chưa có danh sách xã/phường.</p>}
-                  <div className="grid max-h-56 gap-2 overflow-y-auto sm:grid-cols-2">
-                    {wards.map((w) => (
-                      <label key={w.code} className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={form.wards.includes(w.code)}
-                          onChange={(e) =>
-                            setForm((f) => ({
-                              ...f,
-                              wards: e.target.checked ? [...f.wards, w.code] : f.wards.filter((x) => x !== w.code),
-                            }))
-                          }
-                        />
-                        {w.name ? `${w.name} (${w.code})` : `Mã ${w.code}`}
-                      </label>
-                    ))}
-                  </div>
-                  {form.wards.length === 0 && (
-                    <p className="mt-2 text-xs text-accent-warning">
-                      Chưa chọn khu vực: cán bộ này chưa nhận được hồ sơ nào.
-                    </p>
-                  )}
-                </fieldset>
+                <WardPicker
+                  value={form.wards}
+                  names={form.ward_names}
+                  onChange={(wards, ward_names) => setForm((f) => ({ ...f, wards, ward_names }))}
+                />
               )}
               <label className="mt-4 block text-sm font-medium">
-                Mật khẩu{creating ? "" : " (để trống nếu giữ nguyên)"}
+                Mật khẩu{!creating ? " (để trống nếu giữ nguyên)" : canEmail ? " (để trống: người dùng tự đặt qua email)" : ""}
                 <input
                   type="password"
                   value={form.password}
                   onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
                   className="mt-1 w-full border border-border-subtle px-3 py-2"
-                  required={creating}
+                  required={creating && !canEmail}
                   minLength={creating ? 6 : undefined}
+                  autoComplete="new-password"
                   data-testid="user-password"
                 />
               </label>
@@ -377,6 +386,17 @@ export function UsersPage() {
                 >
                   {saving ? "Đang lưu…" : creating ? "Tạo" : "Cập nhật"}
                 </button>
+                {!creating && selected && !editingSelf && !selected.locked && canEmail && (
+                  <button
+                    type="button"
+                    onClick={onSendAccount}
+                    disabled={saving}
+                    className="border border-border-strong px-6 py-2 text-sm font-semibold disabled:opacity-60"
+                    data-testid="user-send-account"
+                  >
+                    Gửi lại email tài khoản
+                  </button>
+                )}
                 {!creating && selected && !editingSelf && (
                   <button
                     type="button"

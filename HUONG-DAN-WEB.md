@@ -67,6 +67,7 @@ Backend tự tạo tài khoản demo nếu chưa có và không ghi đè tài kh
 | `web/.env` | `VITE_GIS_ZONES_URL` | (Tùy chọn) URL GeoJSON; mặc định `/data/planning_zones_demo.geojson` |
 | `backend/.env` | `MONGO_URL`, `DB_NAME`, `JWT_SECRET` | Database và JWT |
 | `backend/.env` | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | (Tùy chọn) Gửi email nhắc hạn; để trống thì chỉ có thông báo trong app |
+| `backend/.env` | `WEB_URL`, `APP_URL` | (Tùy chọn) Địa chỉ web quản trị và app ghi trong email; mặc định là 2 địa chỉ Vercel |
 | `backend/.env` | `CRON_SECRET` | (Nên có trên Vercel) Khóa cho Vercel Cron gọi nhắc hạn hằng ngày |
 | `backend/.env` | `STORAGE_LIMIT_MB` | (Tùy chọn) Dung lượng gói MongoDB, mặc định 512 (Atlas M0) |
 | `backend/.env` | `CORS_ORIGINS` | `http://localhost:5173,http://localhost:8081` |

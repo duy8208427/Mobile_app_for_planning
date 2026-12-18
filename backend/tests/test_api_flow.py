@@ -185,7 +185,6 @@ def test_settings_apply_to_new_cases_only(api, who):
 
 
 def test_wards_accounts_and_audit(api, who):
-    ok(api.put(f"/api/admin/wards/{WARD_A}", headers=who["admin"], json={"name": "Xã A"}))
     user = ok(api.post("/api/admin/users", headers=who["admin"], json={
         "email": "cb@example.com", "password": "Test@1234", "full_name": "Cán bộ A", "role": "manager",
         "wards": [WARD_A]}))
@@ -198,7 +197,7 @@ def test_wards_accounts_and_audit(api, who):
     act(api, who, "admin", cid, "assign", {"officer_id": user["id"]})
     token = login(api, "cb@example.com", "Test@1234")
     assert [c["id"] for c in ok(api.get("/api/cases", headers=token))] == [cid]
-    assert ok(api.get("/api/cases", headers=token))[0]["ward_name"] == "Xã A"
+    assert ok(api.get("/api/cases", headers=token))[0]["ward_name"].startswith(f"Mã {WARD_A}")
     r = api.put(f"/api/admin/users/{user['id']}", headers=who["admin"], json={"wards": [WARD_B]})
     assert r.status_code == 409  # still has an open case there
     assert api.post("/api/admin/users", headers=token, json={}).status_code in (403, 422)
@@ -253,3 +252,66 @@ def test_storage_report_is_for_admin(api, who):
     body = ok(api.get("/api/admin/storage", headers=who["admin"]))
     assert body["used"] > 0 and {"parcels", "case_photos"} <= {c["name"] for c in body["collections"]}
     assert api.get("/api/admin/storage", headers=who["officer"]).status_code == 403
+
+
+def test_admin_units(api, who):
+    import admin_units as au
+    assert len(au.PROVINCES) == 34 and len(au.WARDS) == 3321
+    assert au.name(au.current("29872")) == "Phường Cao Lãnh"  # Phường 4 cũ
+    assert au.name(au.current("29863")) == "Phường Mỹ Ngãi"  # Phường 11 cũ
+    assert all(au.current(new) == new for new in au._LEGACY.values())  # converting twice changes nothing
+    assert {"29866", "29869", "29872"} <= set(au.parcel_codes(["29869"])) and "29863" not in au.parcel_codes(["29869"])
+    body = ok(api.get("/api/admin-units", headers=who["officer"]))
+    assert len(body["provinces"]) == 34 and body["default_province"] == "82"
+    assert len(ok(api.get("/api/admin-units/82/wards", headers=who["admin"]))) == 102
+
+
+def test_old_ward_codes_are_moved_once(api, who, db):
+    import server
+    from routers.settings import migrate_wards
+    db.users.insert_one({"id": "old-ward", "email": "old-ward@example.com", "password_hash": "x", "full_name": "Cũ",
+                         "role": "manager", "wards": ["29872", "29875", "29881"], "created_at": datetime.now(timezone.utc)})
+    db.wards.insert_one({"code": "29872", "name": ""})
+    db.cases.insert_one({"id": "old-ward-case", "code": "HS-CU", "status": "da_dong", "ward_code": "29872"})
+    db.settings.delete_one({"id": "ward_units"})
+    api.portal.call(migrate_wards, server.db)
+    assert db.users.find_one({"id": "old-ward"})["wards"] == ["29869", "29884"]
+    assert db.cases.find_one({"id": "old-ward-case"})["ward_code"] == "29869"
+    assert not db.wards.find_one({"code": "29872"})
+    db.users.delete_one({"id": "old-ward"})
+    db.cases.delete_one({"id": "old-ward-case"})
+
+
+def test_account_email_set_password_and_switch(api, who, monkeypatch):
+    import server
+    email, sent = server._notifier.channels["email"], []
+    new = {"email": "moi@example.com", "full_name": "Cán bộ Mới", "role": "manager", "wards": ["29869", WARD_A]}
+    assert api.post("/api/admin/users", headers=who["admin"], json=new).status_code == 400  # no mailbox yet
+    monkeypatch.setattr(email, "host", "smtp.test")
+    monkeypatch.setattr(email, "sender", "noreply@example.com")
+    monkeypatch.setattr(email, "_deliver", lambda to, title, body: sent.append((to, title, body)))
+
+    user = ok(api.post("/api/admin/users", headers=who["admin"], json=new))
+    assert user["account_email"] == "sent" and user["ward_names"]["29869"] == "Phường Cao Lãnh"
+    to, _, body = sent.pop()
+    assert to == ["moi@example.com"] and "Phường Cao Lãnh" in body
+    token = body.split("/set-password#")[1].split()[0]
+    assert api.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401  # not a login
+    ok(api.post("/api/auth/set-password", json={"token": token, "password": "Moi@12345"}))
+    assert api.post("/api/auth/set-password", json={"token": token, "password": "Khac@12345"}).status_code == 400
+    headers = login(api, "moi@example.com", "Moi@12345")
+
+    def assign():
+        cid = send_report(api, who)
+        act(api, who, "admin", cid, "precheck", {"result": "violation"})
+        act(api, who, "admin", cid, "assign", {"officer_id": user["id"]})
+    assign()
+    assert [s[0] for s in sent] == [["moi@example.com"]]
+    sent.clear()
+    assert ok(api.put("/api/admin/settings/email", headers=who["admin"], json={"enabled": False}))["enabled"] is False
+    assert api.put("/api/admin/settings/email", headers=who["officer"], json={"enabled": True}).status_code == 403
+    before = len(ok(api.get("/api/notifications", headers=headers)))
+    assign()
+    assert not sent and len(ok(api.get("/api/notifications", headers=headers))) == before + 1  # in-app still arrives
+    assert ok(api.post(f"/api/admin/users/{user['id']}/account-email", headers=who["admin"]))["account_email"] == "off"
+    ok(api.put("/api/admin/settings/email", headers=who["admin"], json={"enabled": True}))

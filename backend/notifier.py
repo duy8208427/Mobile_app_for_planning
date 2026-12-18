@@ -20,6 +20,9 @@ log = logging.getLogger(__name__)
 DEMO_EMAILS = {"admin@quyhoach.vn", "manager@quyhoach.vn", "citizen@quyhoach.vn"}
 
 
+EMAIL_SETTINGS_ID = "email"
+
+
 class InAppChannel:
     name = "in_app"
 
@@ -38,7 +41,8 @@ class InAppChannel:
 class EmailChannel:
     name = "email"
 
-    def __init__(self):
+    def __init__(self, db):
+        self.db = db
         self.host = os.environ.get("SMTP_HOST", "").strip()
         self.port = int(os.environ.get("SMTP_PORT", "").strip() or 587)
         self.user = os.environ.get("SMTP_USER", "").strip()
@@ -46,8 +50,13 @@ class EmailChannel:
         self.sender = os.environ.get("SMTP_FROM", "").strip() or self.user
 
     @property
-    def enabled(self) -> bool:
+    def configured(self) -> bool:
         return bool(self.host and self.sender)
+
+    async def switched_on(self) -> bool:
+        """Admin switch in Cấu hình. Off: people only get the in-app notification."""
+        doc = await self.db.settings.find_one({"id": EMAIL_SETTINGS_ID}, {"_id": 0, "enabled": 1})
+        return (doc or {}).get("enabled", True)
 
     def _deliver(self, recipients: list[str], title: str, body: str) -> None:
         ctx = ssl.create_default_context()
@@ -68,14 +77,14 @@ class EmailChannel:
 
     async def send(self, users: list[dict], title: str, body: str, case: dict) -> None:
         recipients = [u["email"] for u in users if u.get("email") and u["email"] not in DEMO_EMAILS]
-        if self.enabled and recipients:
+        if recipients and self.configured and await self.switched_on():
             await asyncio.to_thread(self._deliver, recipients, title, body)
 
 
 class Notifier:
     def __init__(self, db, now_utc):
         self.db = db
-        self.channels = {c.name: c for c in (InAppChannel(db, now_utc), EmailChannel())}
+        self.channels = {c.name: c for c in (InAppChannel(db, now_utc), EmailChannel(db))}
 
     async def send(self, user_ids, title: str, body: str, case: dict, channels=("in_app",)) -> None:
         """A failing channel is logged and never blocks the workflow or the other channels."""
