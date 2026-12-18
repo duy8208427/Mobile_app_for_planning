@@ -58,7 +58,7 @@ async function pickPhoto(p, buttonText, file, nth = -1) {
 }
 async function openAccordion(label) {
   const btn = web.locator("button", { hasText: label }).first();
-  if (/\+\s*$/.test(await btn.innerText())) await btn.click();
+  if ((await btn.getAttribute("aria-expanded")) !== "true") await btn.click();
   await web.waitForTimeout(700);
 }
 
@@ -94,11 +94,11 @@ await citizen.goto(`${APP}/report`);
 await citizen.getByPlaceholder("VD: Nhà 4 tầng xây không phép").fill(`${TAG} Nhà 3 tầng xây trên đất sản xuất`);
 await citizen.getByText("Sai quy hoạch", { exact: true }).click();
 await citizen.getByPlaceholder(/VD: Số 12/).fill("Phường 1, TP. Cao Lãnh, Đồng Tháp");
-await citizen.getByText(/ · Lấy lại/).waitFor();
+await citizen.getByText("Lấy lại", { exact: true }).waitFor();
 await pickPhoto(citizen, "Thư viện", evidence);
 await citizen.getByPlaceholder(/Mô tả tình hình/).fill("Đang xây nhà 3 tầng, không thấy biển báo giấy phép xây dựng.");
 await shot(citizen, "app-gui-phan-anh.png", { full: true });
-await citizen.getByText("Gửi báo cáo", { exact: true }).click();
+await citizen.getByTestId("report-submit-button").click();
 await citizen.waitForURL("**/case-detail**");
 caseId = new URL(citizen.url()).searchParams.get("id");
 log("case", caseId);

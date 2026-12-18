@@ -1,14 +1,6 @@
 import { useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  Alert,
-  TextInput,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View, StyleSheet, TouchableOpacity, ScrollView, Alert } from "react-native";
+import ScreenHeader from "../../src/components/ScreenHeader";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useAuth } from "../../src/auth";
@@ -16,6 +8,7 @@ import { confirmAction } from "../../src/confirm";
 import { api } from "../../src/api";
 import { colors, spacing } from "../../src/theme";
 import { casesHref, roleLabel } from "../../src/cases";
+import { Text, TextInput } from "../../src/components/Type";
 
 export default function Profile() {
   const router = useRouter();
@@ -41,6 +34,7 @@ export default function Profile() {
   }, [user]);
 
   useEffect(() => {
+    if (!user) return;
     (async () => {
       try {
         if (user?.role === "citizen") {
@@ -102,134 +96,23 @@ export default function Profile() {
   };
 
   return (
-    <SafeAreaView style={styles.container} testID="profile-screen">
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}>
+    <View style={styles.container} testID="profile-screen">
+      <ScreenHeader title="Cá nhân" back={false} />
+      <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: 40 }}>
         <View style={styles.profileCard}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {(user?.full_name || "U").charAt(0).toUpperCase()}
-            </Text>
+            <Text style={styles.avatarText}>{(user?.full_name || "U").charAt(0).toUpperCase()}</Text>
           </View>
-          <Text style={styles.name}>{user?.full_name}</Text>
-          <Text style={styles.email}>{user?.email}</Text>
-          <View
-            style={[
-              styles.roleBadge,
-              (user?.role === "manager" || user?.role === "admin") && {
-                backgroundColor: colors.primary,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.roleText,
-                (user?.role === "manager" || user?.role === "admin") && { color: "#fff" },
-              ]}
-            >
-              {roleLabel(user?.role)}
+          <View style={{ flex: 1 }}>
+            <Text style={styles.name}>{user?.full_name}</Text>
+            <Text style={styles.email}>{user?.email}</Text>
+            <Text style={styles.email}>
+              {roleLabel(user?.role)} · {reportCount} {user?.role === "citizen" ? "phản ánh" : "hồ sơ"}
             </Text>
           </View>
         </View>
 
-        <View style={styles.statBox}>
-          <View style={styles.statItem}>
-            <Text style={styles.statNum}>{reportCount}</Text>
-            <Text style={styles.statLabel}>
-              {user?.role === "admin"
-                ? "Tổng hồ sơ vụ việc"
-                : user?.role === "manager"
-                  ? "Hồ sơ được giao"
-                  : "Báo cáo của tôi"}
-            </Text>
-          </View>
-        </View>
-
-        <Text style={styles.sectionTitle}>CẬP NHẬT THÔNG TIN</Text>
-        <View style={styles.formCard}>
-          <Text style={styles.label}>HỌ VÀ TÊN *</Text>
-          <TextInput
-            testID="profile-fullname-input"
-            style={styles.input}
-            value={fullName}
-            onChangeText={setFullName}
-            placeholder="Nguyễn Văn A"
-            placeholderTextColor={colors.textMuted}
-          />
-
-          <Text style={styles.label}>EMAIL ĐĂNG NHẬP *</Text>
-          <TextInput
-            testID="profile-email-input"
-            style={styles.input}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            value={email}
-            onChangeText={setEmail}
-            placeholder="email@quyhoach.vn"
-            placeholderTextColor={colors.textMuted}
-          />
-
-          <Text style={styles.label}>SỐ ĐIỆN THOẠI</Text>
-          <TextInput
-            testID="profile-phone-input"
-            style={styles.input}
-            keyboardType="phone-pad"
-            value={phone}
-            onChangeText={setPhone}
-            placeholder="0901234567"
-            placeholderTextColor={colors.textMuted}
-          />
-
-          <Text style={styles.label}>TỈNH/THÀNH PHỐ</Text>
-          <TextInput
-            testID="profile-province-input"
-            style={styles.input}
-            value={province}
-            onChangeText={setProvince}
-            placeholder="TP. Hồ Chí Minh"
-            placeholderTextColor={colors.textMuted}
-          />
-
-          <Text style={styles.label}>QUẬN/HUYỆN</Text>
-          <TextInput
-            testID="profile-district-input"
-            style={styles.input}
-            value={district}
-            onChangeText={setDistrict}
-            placeholder="Quận 1"
-            placeholderTextColor={colors.textMuted}
-          />
-
-          <Text style={styles.label}>PHƯỜNG/XÃ</Text>
-          <TextInput
-            testID="profile-ward-input"
-            style={styles.input}
-            value={ward}
-            onChangeText={setWard}
-            placeholder="Phường Bến Nghé"
-            placeholderTextColor={colors.textMuted}
-          />
-
-          <Text style={styles.label}>SỐ NHÀ, TÊN ĐƯỜNG</Text>
-          <TextInput
-            testID="profile-street-input"
-            style={styles.input}
-            value={street}
-            onChangeText={setStreet}
-            placeholder="12 Nguyễn Huệ"
-            placeholderTextColor={colors.textMuted}
-          />
-
-          <TouchableOpacity
-            testID="profile-save-button"
-            style={[styles.saveBtn, saving && { opacity: 0.6 }]}
-            onPress={onSaveProfile}
-            disabled={saving}
-          >
-            <Text style={styles.saveBtnText}>{saving ? "Đang lưu..." : "Lưu thông tin"}</Text>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={styles.sectionTitle}>TÀI KHOẢN</Text>
+        <Text style={styles.sectionTitle}>Tài khoản</Text>
         <View style={styles.menu}>
           <Row
             icon="document-text-outline"
@@ -263,6 +146,91 @@ export default function Profile() {
           <Row icon="shield-checkmark-outline" label="Quyền riêng tư" onPress={() => Alert.alert("Quyền riêng tư")} testID="menu-privacy" />
         </View>
 
+        <Text style={styles.sectionTitle}>Cập nhật thông tin</Text>
+        <View style={styles.formCard}>
+          <Text style={styles.label}>Họ và tên *</Text>
+          <TextInput
+            testID="profile-fullname-input"
+            style={styles.input}
+            value={fullName}
+            onChangeText={setFullName}
+            placeholder="Nguyễn Văn A"
+            placeholderTextColor={colors.textMuted}
+          />
+
+          <Text style={styles.label}>Email đăng nhập *</Text>
+          <TextInput
+            testID="profile-email-input"
+            style={styles.input}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="email@quyhoach.vn"
+            placeholderTextColor={colors.textMuted}
+          />
+
+          <Text style={styles.label}>Số điện thoại</Text>
+          <TextInput
+            testID="profile-phone-input"
+            style={styles.input}
+            keyboardType="phone-pad"
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="0901234567"
+            placeholderTextColor={colors.textMuted}
+          />
+
+          <Text style={styles.label}>Tỉnh/thành phố</Text>
+          <TextInput
+            testID="profile-province-input"
+            style={styles.input}
+            value={province}
+            onChangeText={setProvince}
+            placeholder="TP. Hồ Chí Minh"
+            placeholderTextColor={colors.textMuted}
+          />
+
+          <Text style={styles.label}>Quận/huyện</Text>
+          <TextInput
+            testID="profile-district-input"
+            style={styles.input}
+            value={district}
+            onChangeText={setDistrict}
+            placeholder="Quận 1"
+            placeholderTextColor={colors.textMuted}
+          />
+
+          <Text style={styles.label}>Phường/xã</Text>
+          <TextInput
+            testID="profile-ward-input"
+            style={styles.input}
+            value={ward}
+            onChangeText={setWard}
+            placeholder="Phường Bến Nghé"
+            placeholderTextColor={colors.textMuted}
+          />
+
+          <Text style={styles.label}>Số nhà, tên đường</Text>
+          <TextInput
+            testID="profile-street-input"
+            style={styles.input}
+            value={street}
+            onChangeText={setStreet}
+            placeholder="12 Nguyễn Huệ"
+            placeholderTextColor={colors.textMuted}
+          />
+
+          <TouchableOpacity
+            testID="profile-save-button"
+            style={[styles.saveBtn, saving && { opacity: 0.6 }]}
+            onPress={onSaveProfile}
+            disabled={saving}
+          >
+            <Text style={styles.saveBtnText}>{saving ? "Đang lưu..." : "Lưu thông tin"}</Text>
+          </TouchableOpacity>
+        </View>
+
         <TouchableOpacity testID="logout-button" style={styles.logout} onPress={onLogout}>
           <Ionicons name="log-out-outline" size={20} color={colors.alert} />
           <Text style={styles.logoutText}>Đăng xuất</Text>
@@ -270,7 +238,7 @@ export default function Profile() {
 
         <Text style={styles.version}>QuyHoạch AI · v1.0.0</Text>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -299,76 +267,53 @@ function Row({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  profileCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    alignItems: "center",
-  },
-  avatar: {
-    width: 72,
-    height: 72,
-    backgroundColor: colors.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing.sm,
-  },
-  avatarText: { color: "#fff", fontSize: 28, fontWeight: "800" },
-  name: { fontSize: 18, fontWeight: "800", color: colors.text },
-  email: { color: colors.textMuted, marginTop: 2 },
-  roleBadge: {
-    marginTop: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: "#EEF2FF",
-  },
-  roleText: { color: colors.primary, fontWeight: "700", fontSize: 12, letterSpacing: 0.3 },
-  statBox: {
-    flexDirection: "row",
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginTop: spacing.md,
-  },
-  statItem: { flex: 1, alignItems: "center", padding: spacing.md },
-  statNum: { fontSize: 22, fontWeight: "800", color: colors.text },
-  statLabel: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
-  formCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-  },
-  label: {
-    fontSize: 11,
-    color: colors.textMuted,
-    letterSpacing: 1.1,
-    marginBottom: 6,
-    fontWeight: "700",
-  },
+  label: { fontSize: 14, fontWeight: "500", color: colors.text, marginBottom: 6 },
   input: {
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: 11,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.text,
     marginBottom: spacing.sm,
     backgroundColor: "#fff",
+    borderRadius: 10,
   },
   saveBtn: {
     marginTop: spacing.sm,
     backgroundColor: colors.primary,
     alignItems: "center",
     paddingVertical: 12,
+    borderRadius: 10,
   },
-  saveBtnText: { color: "#fff", fontWeight: "700", fontSize: 14 },
+  saveBtnText: { color: "#fff", fontWeight: "700", fontSize: 15 },
+  profileCard: { flexDirection: "row", alignItems: "center", gap: 14 },
+  avatar: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarText: { color: colors.primary, fontSize: 24, fontWeight: "700" },
+  name: { fontSize: 18, fontWeight: "700", color: colors.text },
+  email: { fontSize: 14, lineHeight: 21, color: colors.textMuted },
+  formCard: { borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 15 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 15,
+    minHeight: 50,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    gap: 13,
+  },
+  rowLabel: { flex: 1, color: colors.text, fontSize: 15, fontWeight: "500" },
   sectionTitle: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.textMuted,
-    letterSpacing: 1.2,
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
@@ -376,16 +321,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
+    borderRadius: 14,
   },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    gap: 12,
-  },
-  rowLabel: { flex: 1, color: colors.text, fontSize: 14 },
   logout: {
     flexDirection: "row",
     alignItems: "center",
@@ -395,7 +332,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.alert,
     gap: 8,
+    borderRadius: 10,
   },
   logoutText: { color: colors.alert, fontWeight: "700" },
-  version: { textAlign: "center", color: colors.textMuted, fontSize: 11, marginTop: spacing.lg },
+  version: { textAlign: "center", color: colors.textMuted, fontSize: 13, marginTop: spacing.lg },
 });

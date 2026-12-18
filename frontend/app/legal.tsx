@@ -1,17 +1,13 @@
 import { useEffect, useState, useCallback } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  FlatList,
-  TouchableOpacity,
-} from "react-native";
+import { View, StyleSheet, FlatList, TouchableOpacity } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { api } from "../src/api";
 import { colors, spacing } from "../src/theme";
+import { formatDate } from "../src/cases";
+import ScreenHeader from "../src/components/ScreenHeader";
+import { Text, TextInput } from "../src/components/Type";
 
 export default function Legal() {
   const router = useRouter();
@@ -30,14 +26,8 @@ export default function Legal() {
   }, [load]);
 
   return (
-    <SafeAreaView style={styles.container} testID="legal-screen">
-      <View style={styles.header}>
-        <TouchableOpacity testID="legal-back" onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Văn bản pháp luật</Text>
-        <View style={{ width: 36 }} />
-      </View>
+    <SafeAreaView edges={["bottom"]} style={styles.container} testID="legal-screen">
+      <ScreenHeader title="Văn bản pháp luật" backTestID="legal-back" />
 
       <View style={styles.searchWrap}>
         <Ionicons name="search" size={18} color={colors.textMuted} />
@@ -79,7 +69,7 @@ export default function Legal() {
             <Text style={styles.cardSummary} numberOfLines={2}>{item.summary}</Text>
             <View style={styles.cardFoot}>
               <Text style={styles.cardMeta}>{item.issuer}</Text>
-              <Text style={styles.cardMeta}>{item.issued_date}</Text>
+              <Text style={styles.cardMeta}>{formatDate(item.issued_date)}</Text>
             </View>
           </TouchableOpacity>
         )}
@@ -95,18 +85,6 @@ export default function Legal() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: "#fff",
-  },
-  backBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 16, fontWeight: "800", color: colors.text },
   searchWrap: {
     flexDirection: "row",
     alignItems: "center",
@@ -116,20 +94,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     gap: 8,
+    borderRadius: 10,
   },
-  searchInput: { flex: 1, paddingVertical: 12, color: colors.text, fontSize: 14 },
+  searchInput: { flex: 1, paddingVertical: 12, color: colors.text, fontSize: 15 },
   card: {
     backgroundColor: "#fff",
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
+    borderRadius: 14,
   },
   cardTop: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 },
-  codeBadge: { backgroundColor: "#EEF2FF", paddingHorizontal: 8, paddingVertical: 2 },
-  codeText: { color: colors.primary, fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
-  codeMain: { color: colors.textMuted, fontSize: 12, fontWeight: "600" },
-  cardTitle: { color: colors.text, fontWeight: "800", fontSize: 15 },
-  cardSummary: { color: colors.textMuted, marginTop: 4, fontSize: 13, lineHeight: 18 },
+  codeBadge: { backgroundColor: "#E3F0EB", paddingHorizontal: 8, paddingVertical: 2 },
+  codeText: { color: colors.primary, fontSize: 13, fontWeight: "700" },
+  codeMain: { color: colors.textMuted, fontSize: 13, fontWeight: "600" },
+  cardTitle: { color: colors.text, fontWeight: "700", fontSize: 15 },
+  cardSummary: { color: colors.textMuted, marginTop: 4, fontSize: 14, lineHeight: 21 },
   cardFoot: { flexDirection: "row", justifyContent: "space-between", marginTop: 8 },
-  cardMeta: { color: colors.textMuted, fontSize: 11 },
+  cardMeta: { color: colors.textMuted, fontSize: 13 },
 });

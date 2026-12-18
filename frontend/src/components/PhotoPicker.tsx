@@ -1,7 +1,8 @@
-import { View, Text, StyleSheet, TouchableOpacity, Image, Alert, Platform } from "react-native";
+import { View, StyleSheet, TouchableOpacity, Image, Alert, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { colors, spacing } from "../theme";
+import { Text } from "./Type";
 
 /** Keep the whole request well under the 4.5 MB serverless body limit. */
 const MAX_TOTAL_CHARS = 3_600_000;
@@ -107,7 +108,7 @@ export default function PhotoPicker({ photos, onChange, max = 6, otherChars = 0,
           {photos.map((p, i) => (
             <View key={`${i}-${p.length}`} style={styles.thumbWrap}>
               <Image source={{ uri: p }} style={styles.thumb} />
-              <TouchableOpacity style={styles.removeBtn} onPress={() => remove(i)} accessibilityLabel="Xoá ảnh">
+              <TouchableOpacity style={styles.removeBtn} onPress={() => remove(i)} accessibilityLabel="Xóa ảnh">
                 <Ionicons name="close" size={14} color="#fff" />
               </TouchableOpacity>
             </View>
@@ -142,16 +143,9 @@ export default function PhotoPicker({ photos, onChange, max = 6, otherChars = 0,
 }
 
 const styles = StyleSheet.create({
-  label: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.textMuted,
-    letterSpacing: 1,
-    marginTop: spacing.md,
-    marginBottom: 6,
-  },
+  label: { fontSize: 14, fontWeight: "500", color: colors.text, marginTop: spacing.md, marginBottom: 6 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
-  thumbWrap: { width: 84, height: 84, borderRadius: 8, overflow: "hidden", backgroundColor: "#E2E8F0" },
+  thumbWrap: { width: 78, height: 78, borderRadius: 10, overflow: "hidden", backgroundColor: "#DFE7E3" },
   thumb: { width: "100%", height: "100%" },
   removeBtn: {
     position: "absolute",
@@ -160,7 +154,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: "rgba(0,0,0,0.6)",
+    backgroundColor: "rgba(0,0,0,0.75)",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -170,15 +164,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    paddingVertical: 11,
-    backgroundColor: "#fff",
+    gap: 8,
+    minHeight: 48,
+    backgroundColor: colors.primarySoft,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.stageDone,
     borderStyle: "dashed",
-    borderRadius: 8,
+    borderRadius: 10,
   },
   btnDisabled: { opacity: 0.45 },
-  btnText: { color: colors.primary, fontWeight: "700", fontSize: 13 },
-  hint: { color: colors.textMuted, fontSize: 11, marginTop: 4 },
+  btnText: { color: colors.primary, fontWeight: "600", fontSize: 15 },
+  hint: { color: colors.textMuted, fontSize: 13, marginTop: 4 },
 });

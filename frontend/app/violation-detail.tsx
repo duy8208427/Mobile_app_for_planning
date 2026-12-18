@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator } from "react-native";
+import { View, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -9,6 +9,8 @@ import { useAuth } from "../src/auth";
 import { colors, spacing } from "../src/theme";
 import { violationMapHtml } from "../src/mapHtml";
 import { caseDetailHref, notify } from "../src/cases";
+import ScreenHeader from "../src/components/ScreenHeader";
+import { Text } from "../src/components/Type";
 
 const RULE: Record<string, string> = {
   SAI_MDSD: "Sai mục đích sử dụng đất",
@@ -69,14 +71,8 @@ export default function ViolationDetail() {
   }, [item]);
 
   return (
-    <SafeAreaView style={styles.container} testID="violation-detail-screen">
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={24} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Chi tiết nghi vấn</Text>
-        <View style={{ width: 24 }} />
-      </View>
+    <SafeAreaView edges={["bottom"]} style={styles.container} testID="violation-detail-screen">
+      <ScreenHeader title="Chi tiết nghi vấn" />
       {!item && !error ? <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} /> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {item ? (
@@ -124,7 +120,7 @@ export default function ViolationDetail() {
                     setBusy(true);
                     try {
                       const updated = await api(`/violations/${item.id}/review`, {
-                        method: "PATCH",
+                        method: "Patch",
                         body: { status: "rejected" },
                       });
                       setItem(updated);
@@ -160,22 +156,15 @@ function Row({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  title: { fontSize: 18, fontWeight: "800", color: colors.text },
+  title: { fontSize: 18, fontWeight: "700", color: colors.text },
   error: { color: colors.alert, padding: spacing.lg },
   body: { padding: spacing.lg },
-  kicker: { color: colors.primary, fontWeight: "800", fontSize: 12, letterSpacing: 0.4 },
+  kicker: { color: colors.primary, fontWeight: "700", fontSize: 13 },
   reason: { fontSize: 18, fontWeight: "700", color: colors.text, marginTop: 8, marginBottom: 16 },
   row: { marginBottom: 10 },
-  label: { fontSize: 12, color: colors.textMuted },
+  label: { fontSize: 13, color: colors.textMuted },
   value: { fontSize: 15, color: colors.text, marginTop: 2 },
-  disclaimer: { marginTop: 20, fontSize: 12, color: colors.textMuted, lineHeight: 18 },
+  disclaimer: { marginTop: 20, fontSize: 13, color: colors.textMuted, lineHeight: 21 },
   actions: { marginTop: 16, gap: 8 },
   caseBtn: {
     marginTop: 12,
@@ -185,10 +174,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
+    borderRadius: 10,
   },
   caseBtnText: { color: "#fff", fontWeight: "700" },
   confirmBtn: { backgroundColor: colors.success, paddingVertical: 12, alignItems: "center" },
   confirmText: { color: "#fff", fontWeight: "700" },
-  rejectBtn: { borderWidth: 1, borderColor: colors.borderStrong, paddingVertical: 12, alignItems: "center" },
+  rejectBtn: { borderWidth: 1, borderColor: colors.borderStrong, paddingVertical: 12, alignItems: "center", borderRadius: 10 },
   rejectText: { color: colors.text, fontWeight: "700" },
 });

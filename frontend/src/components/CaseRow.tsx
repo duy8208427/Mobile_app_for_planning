@@ -1,7 +1,18 @@
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { View, StyleSheet, TouchableOpacity } from "react-native";
 import { useRouter } from "expo-router";
-import { colors, spacing } from "../theme";
-import { FINAL_STATUSES, SECONDARY_ACTIONS, caseDetailHref, deadlineText, formatDate } from "../cases";
+import { Ionicons } from "@expo/vector-icons";
+import { colors } from "../theme";
+import {
+  ACTION_LABELS,
+  FINAL_STATUSES,
+  SECONDARY_ACTIONS,
+  caseDetailHref,
+  daysUntil,
+  deadlineText,
+  formatDate,
+} from "../cases";
+import StatusPill, { caseTone } from "./StatusPill";
+import { Text } from "./Type";
 
 export type CaseListItem = {
   id: string;
@@ -35,61 +46,85 @@ export function sortByDeadline(items: CaseListItem[]): CaseListItem[] {
   });
 }
 
+/** The step this person has to do next, if any. A site visit usually ends in a record, so that one names the visit. */
+export function nextAction(item: CaseListItem): string | undefined {
+  const main = (item.available_actions || []).filter((a) => !SECONDARY_ACTIONS.includes(a));
+  return main.includes("recheck") ? "recheck" : main.includes("submit_record") ? "submit_record" : main[0];
+}
+
+/** Wording that fits beside the due date. */
+const ACTION_SHORT: Record<string, string> = {
+  accept: "Nhận việc",
+  submit_record: "Kiểm tra thực địa",
+  decide: "Ra quyết định",
+  redecide: "Ra quyết định mới",
+  recheck: "Kiểm tra lại",
+  reinspect: "Hậu kiểm",
+  report_remediation: "Báo khắc phục",
+  submit_permit: "Nộp giấy phép",
+  permit_expired: "Xử lý hết hạn",
+  request_reinspection: "Yêu cầu hậu kiểm",
+  record_enforcement: "Ghi kết quả",
+  no_violation: "Kết luận",
+  commit: "Lập cam kết",
+  close: "Đóng hồ sơ",
+};
+
+const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
 export default function CaseRow({ item, citizenView, showOfficer }: { item: CaseListItem; citizenView?: boolean; showOfficer?: boolean }) {
   const router = useRouter();
   const final = FINAL_STATUSES.includes(item.status);
-  const needsMe = !!item.available_actions?.some((a) => !SECONDARY_ACTIONS.includes(a));
+  const next = final ? undefined : nextAction(item);
+  const days = daysUntil(item.deadline);
+  const due = item.deadline && !final && !citizenView ? item.deadline : null;
+  const dueColor = item.overdue ? colors.alert : days != null && days <= 3 ? colors.warning : colors.text;
+  const label = citizenView ? item.citizen_status_label || item.status_label : item.status_label;
+  const times = item.status === "dang_cam_ket" && item.commitment_count ? ` (lần ${item.commitment_count})` : "";
   return (
     <TouchableOpacity
       testID={`case-row-${item.id}`}
-      style={[styles.row, item.overdue && styles.rowOverdue]}
+      style={styles.row}
       onPress={() => router.push(caseDetailHref(item.id))}
-      activeOpacity={0.85}
+      activeOpacity={0.8}
     >
-      <View style={styles.rowTop}>
-        <Text style={styles.code}>{item.code}</Text>
-        {!citizenView ? <Text style={styles.step}>Bước {item.step || 1}/16</Text> : null}
-      </View>
+      <Text style={styles.meta}>
+        {item.code}
+        {citizenView ? "" : ` · Bước ${item.step || 1}/16`}
+      </Text>
       <Text style={styles.title} numberOfLines={2}>
         {item.title}
       </Text>
       {item.address ? (
-        <Text style={styles.addr} numberOfLines={1}>
+        <Text style={styles.meta} numberOfLines={1}>
           {item.address}
         </Text>
       ) : null}
-      {!citizenView && item.violation_name ? (
-        <Text style={styles.violation} numberOfLines={1}>
-          {item.violation_name}
-        </Text>
+      {showOfficer && item.assignment?.officer_name ? (
+        <Text style={styles.meta}>Cán bộ: {item.assignment.officer_name}</Text>
       ) : null}
-      <View style={styles.badges}>
-        <View style={[styles.badge, final && { backgroundColor: "#DCFCE7" }]}>
-          <Text style={[styles.badgeText, final && { color: "#166534" }]}>
-            {citizenView ? item.citizen_status_label || item.status_label : item.status_label}
-            {item.status === "dang_cam_ket" && item.commitment_count ? ` (lần ${item.commitment_count})` : ""}
-          </Text>
-        </View>
-        {item.overdue && !citizenView ? (
-          <View style={[styles.badge, { backgroundColor: "#FEE2E2" }]}>
-            <Text style={[styles.badgeText, { color: colors.alert }]}>Quá hạn</Text>
-          </View>
-        ) : null}
-        {needsMe ? (
-          <View style={[styles.badge, { backgroundColor: "#FEF3C7" }]}>
-            <Text style={[styles.badgeText, { color: "#B45309" }]}>Cần xử lý</Text>
-          </View>
-        ) : null}
+      <View style={{ marginTop: 8 }}>
+        <StatusPill label={`${label || ""}${times}`} tone={caseTone(item.status)} />
       </View>
-      {(item.deadline && !final && !citizenView) || (showOfficer && item.assignment?.officer_name) ? (
-        <View style={styles.metaRow}>
-          {item.deadline && !final && !citizenView ? (
-            <Text style={[styles.meta, item.overdue && { color: colors.alert, fontWeight: "700" }]}>
-              Hạn {formatDate(item.deadline)} · {deadlineText(item.deadline)}
-            </Text>
-          ) : null}
-          {showOfficer && item.assignment?.officer_name ? (
-            <Text style={styles.meta}>CB: {item.assignment.officer_name}</Text>
+      {due || next ? (
+        <View style={styles.foot}>
+          {due ? (
+            <View style={styles.due}>
+              <Ionicons name="time-outline" size={16} color={dueColor} />
+              <Text style={[styles.dueText, { color: dueColor }]}>
+                {days != null && days <= 7 ? capital(deadlineText(due)) : `Hạn ${formatDate(due)}`}
+              </Text>
+            </View>
+          ) : (
+            <View />
+          )}
+          {next ? (
+            <View style={styles.next}>
+              <Text style={styles.nextText} numberOfLines={1}>
+                {ACTION_SHORT[next] || ACTION_LABELS[next] || "Xử lý"}
+              </Text>
+              <Ionicons name="chevron-forward" size={15} color={colors.primary} />
+            </View>
           ) : null}
         </View>
       ) : null}
@@ -98,24 +133,21 @@ export default function CaseRow({ item, citizenView, showOfficer }: { item: Case
 }
 
 const styles = StyleSheet.create({
-  row: {
-    backgroundColor: "#fff",
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 14,
-    padding: spacing.md,
-    marginBottom: 8,
+  row: { backgroundColor: "#fff", borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, marginBottom: 12 },
+  meta: { fontSize: 13, lineHeight: 19, color: colors.textMuted },
+  title: { fontSize: 16, lineHeight: 23, fontWeight: "600", color: colors.text, marginVertical: 2 },
+  foot: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
-  rowOverdue: { borderColor: "#FCA5A5", borderLeftWidth: 4, borderLeftColor: colors.alert },
-  rowTop: { flexDirection: "row", justifyContent: "space-between" },
-  code: { fontSize: 12, fontWeight: "800", color: colors.primary, letterSpacing: 0.3 },
-  step: { fontSize: 11, fontWeight: "700", color: colors.textMuted },
-  title: { fontSize: 15, fontWeight: "700", color: colors.text, marginTop: 4 },
-  addr: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
-  violation: { fontSize: 12, color: colors.text, marginTop: 4 },
-  badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: "#E0F2FE" },
-  badgeText: { fontSize: 11, fontWeight: "700", color: colors.primary },
-  metaRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 8, gap: 8 },
-  meta: { fontSize: 11, color: colors.textMuted },
+  due: { flexDirection: "row", alignItems: "center", gap: 6 },
+  dueText: { fontSize: 14, fontWeight: "600" },
+  next: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 },
+  nextText: { fontSize: 14, fontWeight: "600", color: colors.primary, flexShrink: 1 },
 });

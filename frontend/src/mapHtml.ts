@@ -21,13 +21,13 @@ export function violationMapHtml(geojson: unknown, center: [number, number], poi
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <link href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css" rel="stylesheet"/>
 <style>
-html,body,#map{margin:0;height:100%;font-family:system-ui,sans-serif}
-.dot{width:20px;height:20px;border-radius:50%;background:#dc2626;border:3px solid #fff;box-shadow:0 0 0 2px #dc2626;cursor:pointer;padding:0;box-sizing:border-box}
-.pop b{display:block;font-size:13px;color:#0f172a}
-.pop span{display:block;font-size:12px;color:#475569;margin:2px 0}
+html,body,#map{margin:0;height:100%;font-family:'Be Vietnam Pro',system-ui,sans-serif}
+.dot{width:20px;height:20px;border-radius:50%;background:#e0281c;border:3px solid #fff;box-shadow:0 0 0 2px #e0281c;cursor:pointer;padding:0;box-sizing:border-box}
+.pop b{display:block;font-size:15px;color:#14231f}
+.pop span{display:block;font-size:13px;color:#53645e;margin:2px 0}
 .pop div{display:flex;gap:4px;overflow-x:auto;margin-top:4px}
-.pop img{width:72px;height:72px;object-fit:cover;border-radius:4px;flex:none}
-.pop button{margin-top:6px;width:100%;padding:8px;border:0;border-radius:6px;background:#1e40af;color:#fff;font-weight:700}
+.pop img{width:72px;height:72px;object-fit:cover;border-radius:8px;flex:none}
+.pop button{margin-top:6px;width:100%;min-height:42px;border:0;border-radius:10px;font:inherit;font-size:14px;background:#17604f;color:#fff;font-weight:700}
 </style>
 </head><body>
 <div id="map"></div>

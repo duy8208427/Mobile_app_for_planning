@@ -24,6 +24,7 @@ import {
 import { InfoGrid, Notice, PhotoGrid, dangerBtn, inputCls, primaryBtn } from "./CaseUi";
 import { ConfirmFineForm, EnforcementForm, ReassignForm, RemindForm } from "./CaseActionsExtra";
 import { Label, PhotoPicker } from "./FormParts";
+import { Icon } from "./Icon";
 
 /** Việc phụ: xếp sau việc chính của bước, không tự mở. */
 const SECONDARY: CaseAction[] = ["confirm_fine", "report_continuing", "remind_owner", "reassign"];
@@ -83,10 +84,8 @@ export function CaseActionPanel({
 
   return (
     <section className="border border-border-strong bg-surface-white">
-      <div className="border-b border-border-subtle bg-background-base px-4 py-2.5">
-        <h2 className="text-sm font-semibold uppercase tracking-wide">Thao tác của Admin</h2>
-      </div>
-      <div className="space-y-3 p-4 text-sm">
+      <h2 className="px-5 pt-4 font-semibold">Thao tác của Admin</h2>
+      <div className="space-y-2.5 p-5 pt-3 text-sm">
         {done && <Notice tone="success">{done}</Notice>}
         {error && <Notice tone="alert">{error}</Notice>}
         {main.length === 0 && (
@@ -100,11 +99,12 @@ export function CaseActionPanel({
           const meta = catalog.actions[a];
           const isOpen = open === a;
           return (
-            <div key={a} className="border border-border-subtle">
+            <div key={a} className="overflow-hidden border border-border-subtle">
               <button
                 type="button"
+                aria-expanded={isOpen}
                 onClick={() => setOpen(isOpen ? null : a)}
-                className={`flex w-full items-center justify-between px-3 py-2 text-left font-medium ${
+                className={`flex min-h-12 w-full items-center justify-between rounded-none px-4 py-2 text-left font-semibold ${
                   isOpen ? "bg-primary text-white" : "hover:bg-background-base"
                 }`}
                 data-testid={`case-action-${a}`}
@@ -117,10 +117,10 @@ export function CaseActionPanel({
                     </span>
                   ) : null}
                 </span>
-                <span aria-hidden>{isOpen ? "−" : "+"}</span>
+                <Icon name="down" className={isOpen ? "rotate-180" : ""} />
               </button>
               {isOpen && (
-                <div className="border-t border-border-subtle p-3">
+                <div className="border-t border-border-subtle p-4">
                   <ActionForm action={a} {...props} />
                 </div>
               )}
@@ -237,7 +237,7 @@ function PrecheckForm({ c, catalog, submit, busy }: FormProps) {
       {ctx && (
         <div className="space-y-3">
           <div className="border border-border-subtle bg-background-base p-3">
-            <p className="mb-2 text-xs font-semibold uppercase text-text-muted">Thửa đất</p>
+            <p className="mb-2 text-xs font-semibold text-text-muted">Thửa đất</p>
             {parcel ? (
               <InfoGrid
                 rows={[
@@ -260,7 +260,7 @@ function PrecheckForm({ c, catalog, submit, busy }: FormProps) {
             )}
           </div>
           <div className="border border-border-subtle bg-background-base p-3">
-            <p className="mb-2 text-xs font-semibold uppercase text-text-muted">Quy hoạch</p>
+            <p className="mb-2 text-xs font-semibold text-text-muted">Quy hoạch</p>
             {ctx.zone ? (
               <>
                 <InfoGrid
@@ -272,7 +272,7 @@ function PrecheckForm({ c, catalog, submit, busy }: FormProps) {
                   ]}
                 />
                 {ctx.plan_check && !ctx.plan_check.housing_allowed && (
-                  <p className="mt-2 text-xs font-semibold text-alert">
+                  <p className="mt-2 text-xs font-semibold text-accent-alert">
                     Vị trí không thuộc quy hoạch đất ở: công trình nhà ở mới có dấu hiệu xây dựng không đúng quy hoạch.
                   </p>
                 )}
@@ -282,7 +282,7 @@ function PrecheckForm({ c, catalog, submit, busy }: FormProps) {
             )}
           </div>
           <div className="border border-border-subtle bg-background-base p-3">
-            <p className="mb-2 text-xs font-semibold uppercase text-text-muted">Giấy phép xây dựng</p>
+            <p className="mb-2 text-xs font-semibold text-text-muted">Giấy phép xây dựng</p>
             {!ctx.permits_loaded ? (
               <p className="text-text-muted">Chưa có dữ liệu giấy phép, sẽ nạp khi có file.</p>
             ) : ctx.permits.length === 0 ? (
@@ -292,7 +292,7 @@ function PrecheckForm({ c, catalog, submit, busy }: FormProps) {
                 {ctx.permits.map((pm, i) => (
                   <li key={i} className="border-b border-border-subtle pb-2 last:border-0">
                     {pm.is_demo ? (
-                      <p className="mb-1 text-xs font-semibold text-warning">Dữ liệu mẫu để demo</p>
+                      <p className="mb-1 text-xs font-semibold text-accent-warning">Dữ liệu mẫu để demo</p>
                     ) : null}
                     <InfoGrid
                       rows={[
@@ -314,7 +314,7 @@ function PrecheckForm({ c, catalog, submit, busy }: FormProps) {
               <ul className="mt-1 list-inside list-disc">
                 {ctx.duplicates.map((d) => (
                   <li key={d.id}>
-                    <Link to={`/admin/cases/${d.id}`} className="font-mono text-primary underline">
+                    <Link to={`/admin/cases/${d.id}`} className="text-primary underline">
                       {d.code}
                     </Link>{" "}
                     — {catalog.statuses[d.status]?.label || d.status}

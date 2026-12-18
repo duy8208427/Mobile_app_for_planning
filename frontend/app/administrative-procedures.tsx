@@ -1,18 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { api } from "../src/api";
 import { colors, spacing } from "../src/theme";
+import ScreenHeader from "../src/components/ScreenHeader";
+import { Text, TextInput } from "../src/components/Type";
 
 type AdministrativeProcedure = {
   id: string;
@@ -97,18 +91,8 @@ export default function AdministrativeProceduresScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} testID="administrative-procedures-screen">
-      <View style={styles.header}>
-        <TouchableOpacity
-          testID="administrative-procedures-back"
-          onPress={() => router.back()}
-          style={styles.backBtn}
-        >
-          <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Thủ tục hành chính</Text>
-        <View style={{ width: 36 }} />
-      </View>
+    <SafeAreaView edges={["bottom"]} style={styles.container} testID="administrative-procedures-screen">
+      <ScreenHeader title="Thủ tục hành chính" backTestID="administrative-procedures-back" />
 
       <View style={styles.searchWrap}>
         <View style={styles.searchBox}>
@@ -196,19 +180,7 @@ export default function AdministrativeProceduresScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F5FAFF" },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: "#fff",
-  },
-  backBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 16, fontWeight: "800", color: colors.text },
+  container: { flex: 1, backgroundColor: colors.bg },
   searchWrap: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
@@ -217,8 +189,8 @@ const styles = StyleSheet.create({
   },
   searchBox: {
     borderWidth: 1,
-    borderColor: "#CFE3F9",
-    backgroundColor: "#E7F5FF",
+    borderColor: "#E3F0EB",
+    backgroundColor: "#E3F0EB",
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
@@ -226,12 +198,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
-  searchInput: { flex: 1, color: colors.text, fontSize: 14, paddingVertical: 0 },
+  searchInput: { flex: 1, color: colors.text, fontSize: 15, paddingVertical: 0 },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
   groupWrap: {
     marginTop: spacing.sm,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#DFE7E3",
     backgroundColor: "#fff",
     borderRadius: 12,
     overflow: "hidden",
@@ -242,12 +214,12 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#F3F8F6",
     borderBottomWidth: 1,
-    borderBottomColor: "#EDF2F7",
+    borderBottomColor: "#F3F8F6",
   },
   groupToggle: { width: 14, textAlign: "center", fontSize: 16, fontWeight: "700", color: "#111827" },
-  groupTitle: { fontSize: 13, fontWeight: "800", color: "#334155", letterSpacing: 0.5 },
+  groupTitle: { fontSize: 14, fontWeight: "700", color: "#14231F" },
   groupBody: { paddingVertical: 6 },
   procedureRow: {
     flexDirection: "row",
@@ -260,15 +232,15 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: "#67C8E5",
+    backgroundColor: "#9CC6B7",
     alignItems: "center",
     justifyContent: "center",
     marginTop: 2,
   },
-  numberText: { color: "#fff", fontWeight: "800", fontSize: 11 },
+  numberText: { color: "#fff", fontWeight: "700", fontSize: 13 },
   procedureTextWrap: { flex: 1 },
-  procedureTitle: { color: "#334155", fontSize: 13, fontWeight: "600", lineHeight: 18 },
-  procedureContent: { color: "#64748B", fontSize: 12, marginTop: 2, lineHeight: 17 },
+  procedureTitle: { color: "#14231F", fontSize: 14, fontWeight: "600", lineHeight: 21 },
+  procedureContent: { color: "#53645E", fontSize: 13, marginTop: 2, lineHeight: 20 },
   centerState: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: spacing.lg },
   stateText: { color: colors.textMuted, textAlign: "center" },
 });

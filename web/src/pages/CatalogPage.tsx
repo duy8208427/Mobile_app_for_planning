@@ -17,8 +17,8 @@ export function CatalogPage() {
   }, []);
 
   return (
-    <div className="flex flex-1 flex-col overflow-auto p-6">
-      <h1 className="text-2xl font-bold">Danh mục vi phạm</h1>
+    <div className="page">
+      <h1 className="page-title">Danh mục vi phạm</h1>
       <p className="mt-1 text-sm text-text-muted">
         5 hành vi trọng tâm theo Điều 25 Nghị định 339/2026/NĐ-CP.
       </p>
@@ -31,7 +31,7 @@ export function CatalogPage() {
 
           <div className="mt-4 grid gap-3 text-sm md:grid-cols-2">
             <div className="border border-border-subtle bg-surface-white p-4">
-              <p className="text-xs font-semibold uppercase text-text-muted">Loại công trình</p>
+              <p className="text-xs font-semibold text-text-muted">Loại công trình</p>
               <ul className="mt-2 space-y-1">
                 {WORK_TYPES.map((k) => (
                   <li key={k}>
@@ -41,7 +41,7 @@ export function CatalogPage() {
               </ul>
             </div>
             <div className="border border-border-subtle bg-surface-white p-4">
-              <p className="text-xs font-semibold uppercase text-text-muted">Quy định chung</p>
+              <p className="text-xs font-semibold text-text-muted">Quy định chung</p>
               <ul className="mt-2 list-inside list-disc space-y-1">
                 <li>Mức phạt trong Nghị định áp dụng cho tổ chức; cá nhân bằng 1/2.</li>
                 <li>
@@ -58,8 +58,8 @@ export function CatalogPage() {
           </div>
 
           <div className="mt-6 overflow-x-auto border border-border-subtle bg-surface-white">
-            <table className="w-full min-w-[64rem] text-left text-sm">
-              <thead className="border-b border-border-subtle bg-background-base text-xs uppercase tracking-wide text-text-muted">
+            <table className="w-full min-w-[96rem] text-left text-sm">
+              <thead className="border-b border-border-subtle text-xs text-text-muted">
                 <tr>
                   <th className="p-3" rowSpan={2}>
                     Hành vi
@@ -94,14 +94,14 @@ export function CatalogPage() {
               <tbody>
                 {sortedViolations(catalog).map((v) => (
                   <tr key={v.code} className="border-b border-border-subtle align-top">
-                    <td className="max-w-xs p-3">
+                    <td className="w-72 p-3">
                       <p className="font-semibold">
                         {v.order}. {v.name}
                       </p>
                       <p className="mt-1 text-xs text-text-muted">{v.behavior}</p>
-                      <p className="mt-1 font-mono text-[10px] text-text-muted">{v.code}</p>
+                      <p className="mt-1 text-xs text-text-muted">{v.code}</p>
                       {v.permit_track && (
-                        <span className="mt-1 inline-block border border-accent-warning px-1.5 text-[10px] font-medium text-accent-warning">
+                        <span className="mt-1 inline-block rounded-full bg-warning-soft px-2 text-xs font-medium text-accent-warning">
                           Điều 85
                         </span>
                       )}
@@ -119,7 +119,7 @@ export function CatalogPage() {
                         </td>
                       ))
                     )}
-                    <td className="max-w-xs border-l border-border-subtle p-3 text-xs">
+                    <td className="w-96 border-l border-border-subtle p-3 text-xs">
                       {v.remedy}
                       {v.extra_penalties && (
                         <p className="mt-2">

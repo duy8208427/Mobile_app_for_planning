@@ -55,7 +55,7 @@ export function formatDate(s: string | null | undefined): string {
   if (!s) return "—";
   const d = new Date(s.length === 10 ? `${s}T00:00:00` : s);
   if (Number.isNaN(d.getTime())) return s;
-  return d.toLocaleDateString("vi-VN");
+  return d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 export function formatDateTime(s: string | null | undefined): string {
@@ -145,3 +145,7 @@ export function compressImage(file: File, maxSide = 1280, quality = 0.7): Promis
 export function errMsg(e: unknown, fallback = "Đã xảy ra lỗi"): string {
   return e instanceof Error ? e.message : fallback;
 }
+
+/** Lower case, without Vietnamese marks, so "cao lanh" finds "Cao Lãnh". */
+export const plain = (text: string) =>
+  text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");

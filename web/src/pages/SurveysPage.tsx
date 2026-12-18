@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Link } from "react-router-dom";
 import { api, getApiBase, uploadFile } from "../api/client";
 import type { SurveyJob } from "../api/types";
+import { formatDate } from "../lib/caseUtils";
 
 const STATUS_LABEL: Record<string, string> = {
   draft: "Chờ ảnh (bổ sung sau)",
@@ -110,8 +111,8 @@ export function SurveysPage() {
   };
 
   return (
-    <div className="flex flex-1 flex-col overflow-auto p-6">
-      <h1 className="text-2xl font-bold">Đợt bay flycam</h1>
+    <div className="page">
+      <h1 className="page-title">Đợt bay flycam</h1>
       <p className="mt-1 text-sm text-text-muted">
         Mỗi đợt bay chụp ảnh trực giao (GeoTIFF). AI tách mái nhà rồi đối chiếu với thửa đất để sinh nghi vấn,
         Admin mở hồ sơ tiền kiểm từ trang Nghi vấn AI.
@@ -131,7 +132,7 @@ export function SurveysPage() {
             type="date"
             value={flightDate}
             onChange={(e) => setFlightDate(e.target.value)}
-            className="mt-1 w-full border border-border-subtle px-2 py-1"
+            className="mt-1 w-full border border-border-subtle px-3 py-2"
           />
         </label>
         <label className="text-sm">
@@ -141,7 +142,7 @@ export function SurveysPage() {
             value={areaName}
             onChange={(e) => setAreaName(e.target.value)}
             placeholder="Phường / xã thí điểm"
-            className="mt-1 w-full border border-border-subtle px-2 py-1"
+            className="mt-1 w-full border border-border-subtle px-3 py-2"
           />
         </label>
         <label className="text-sm md:col-span-2">
@@ -150,7 +151,7 @@ export function SurveysPage() {
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Đơn vị bay, độ phân giải, phạm vi…"
-            className="mt-1 w-full border border-border-subtle px-2 py-1"
+            className="mt-1 w-full border border-border-subtle px-3 py-2"
           />
         </label>
         {workstation && (
@@ -161,7 +162,7 @@ export function SurveysPage() {
                 value={cogPath}
                 onChange={(e) => setCogPath(e.target.value)}
                 placeholder="C:\data\ortho_2026_10.tif"
-                className="mt-1 w-full border border-border-subtle px-2 py-1"
+                className="mt-1 w-full border border-border-subtle px-3 py-2"
               />
             </label>
             <label className="flex items-center gap-2 text-sm md:col-span-2">
@@ -192,7 +193,7 @@ export function SurveysPage() {
 
       <div className="mt-6 overflow-x-auto border border-border-subtle bg-surface-white">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-border-subtle bg-background-base text-xs uppercase tracking-wide text-text-muted">
+          <thead className="border-b border-border-subtle text-xs text-text-muted">
             <tr>
               <th className="p-3">Ngày bay</th>
               <th className="p-3">Khu vực</th>
@@ -205,7 +206,7 @@ export function SurveysPage() {
           <tbody>
             {items.map((s) => (
               <tr key={s.id} className="border-b border-border-subtle align-top">
-                <td className="p-3">{s.flight_date}</td>
+                <td className="p-3">{formatDate(s.flight_date)}</td>
                 <td className="p-3">
                   {s.area_name}
                   {s.notes ? <p className="text-xs text-text-muted">{s.notes}</p> : null}
@@ -219,7 +220,7 @@ export function SurveysPage() {
                       <button
                         type="button"
                         onClick={() => addPhotos(s.id)}
-                        className="bg-primary px-2 py-1 text-xs font-medium text-white"
+                        className="min-h-9 bg-primary px-3 text-xs font-semibold text-white"
                       >
                         Bổ sung ảnh
                       </button>
@@ -228,7 +229,7 @@ export function SurveysPage() {
                       <button
                         type="button"
                         onClick={() => queue(s.id)}
-                        className="border border-border-strong px-2 py-1 text-xs"
+                        className="min-h-9 border border-border-strong px-3 text-xs font-semibold"
                       >
                         Chạy lại AI
                       </button>

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator } from "react-native";
+import { View, StyleSheet, FlatList, TouchableOpacity, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
 import { loadPermits, type ConstructionPermit } from "../src/data/constructionPermits";
 import { colors, spacing } from "../src/theme";
+import ScreenHeader from "../src/components/ScreenHeader";
+import { Text } from "../src/components/Type";
 
 export default function BuildingPermits() {
   const router = useRouter();
@@ -19,18 +20,8 @@ export default function BuildingPermits() {
   }, []);
 
   return (
-    <SafeAreaView style={styles.container} testID="building-permits-screen">
-      <View style={styles.header}>
-        <TouchableOpacity
-          testID="building-permits-back"
-          onPress={() => router.back()}
-          style={styles.backBtn}
-        >
-          <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Giấy phép xây dựng</Text>
-        <View style={{ width: 36 }} />
-      </View>
+    <SafeAreaView edges={["bottom"]} style={styles.container} testID="building-permits-screen">
+      <ScreenHeader title="Giấy phép xây dựng" backTestID="building-permits-back" />
 
       <FlatList
         data={items}
@@ -83,42 +74,31 @@ export default function BuildingPermits() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: "#fff",
-  },
-  backBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 16, fontWeight: "800", color: colors.text },
-  separator: { height: 1, backgroundColor: colors.border },
+  separator: { height: 12 },
   card: {
     backgroundColor: "#fff",
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
+    borderRadius: 14,
   },
   title: {
     fontSize: 16,
-    fontWeight: "800",
-    color: "#7B2D26",
+    fontWeight: "700",
+    color: "#14231F",
     lineHeight: 22,
     marginBottom: 6,
   },
   permitLine: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "600",
-    color: "#0E7490",
+    color: "#17604F",
     marginBottom: 8,
   },
   infoLine: {
-    fontSize: 13,
+    fontSize: 14,
     color: colors.textMuted,
-    lineHeight: 20,
+    lineHeight: 23,
     marginTop: 2,
   },
   label: {

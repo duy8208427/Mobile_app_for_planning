@@ -84,8 +84,8 @@ export function ViolationsPage() {
     findViolation(catalog, catalog?.ai_rule_suggestion[rule])?.name;
 
   return (
-    <div className="flex flex-1 flex-col overflow-auto p-6">
-      <h1 className="text-2xl font-bold">Nghi vấn nhà xây trái phép</h1>
+    <div className="page">
+      <h1 className="page-title">Nghi vấn nhà xây trái phép</h1>
       <p className="mt-1 text-sm text-text-muted">
         AI chỉ gợi ý. Admin mở hồ sơ tiền kiểm để xử lý; người dân không thấy các nghi vấn này.
         {missionId ? ` Đợt bay: ${missionId.slice(0, 8)}…` : ""}
@@ -96,7 +96,8 @@ export function ViolationsPage() {
             key={s || "all"}
             type="button"
             onClick={() => setFilter(s)}
-            className={`border px-3 py-1 text-xs font-medium ${
+            aria-pressed={filter === s}
+              className={`min-h-9 border px-4 text-sm font-medium ${
               filter === s
                 ? "border-primary bg-primary text-white"
                 : "border-border-subtle"
@@ -109,11 +110,11 @@ export function ViolationsPage() {
       {error && <p className="mt-4 text-sm text-accent-alert">{error}</p>}
       <div className="mt-6 overflow-x-auto border border-border-subtle bg-surface-white">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-border-subtle bg-background-base text-xs uppercase tracking-wide text-text-muted">
+          <thead className="border-b border-border-subtle text-xs text-text-muted">
             <tr>
               <th className="p-3">Thửa</th>
               <th className="p-3">Loại đất</th>
-              <th className="p-3">Rule</th>
+              <th className="p-3">Quy tắc</th>
               <th className="p-3">Diện tích</th>
               <th className="p-3">Lý do</th>
               <th className="p-3">Mức</th>
@@ -124,7 +125,7 @@ export function ViolationsPage() {
           <tbody>
             {items.map((v) => (
               <tr key={v.id} className="border-b border-border-subtle">
-                <td className="p-3 font-mono text-xs">
+                <td className="p-3 text-xs">
                   {v.so_to || "—"}/{v.so_thua || "—"}
                 </td>
                 <td className="p-3">{v.loai_dat || "—"}</td>
@@ -154,7 +155,7 @@ export function ViolationsPage() {
                           type="button"
                           disabled={loadingId === v.id}
                           onClick={() => openCase(v.id)}
-                          className="bg-primary px-2 py-1 text-xs text-white hover:bg-primary-hover disabled:opacity-60"
+                          className="bg-primary min-h-9 px-3 text-xs font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
                         >
                           Mở hồ sơ tiền kiểm
                         </button>
@@ -163,7 +164,7 @@ export function ViolationsPage() {
                         type="button"
                         disabled={loadingId === v.id}
                         onClick={() => review(v.id, "confirmed")}
-                        className="bg-accent-success px-2 py-1 text-xs text-white"
+                        className="bg-accent-success min-h-9 px-3 text-xs font-semibold text-white"
                       >
                         Xác nhận
                       </button>
@@ -171,7 +172,7 @@ export function ViolationsPage() {
                         type="button"
                         disabled={loadingId === v.id}
                         onClick={() => review(v.id, "rejected")}
-                        className="border border-border-strong px-2 py-1 text-xs"
+                        className="min-h-9 border border-border-strong px-3 text-xs font-semibold"
                       >
                         Không vi phạm
                       </button>

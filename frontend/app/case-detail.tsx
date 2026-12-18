@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -12,7 +11,7 @@ import {
   Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { api } from "../src/api";
 import { useAuth } from "../src/auth";
@@ -30,6 +29,9 @@ import {
 import { CaseHeader, Timeline } from "../src/components/CaseProgress";
 import CaseActionPanel from "../src/components/CaseActionForms";
 import Photos from "../src/components/PhotoStrip";
+import SatImage from "../src/components/SatImage";
+import ScreenHeader from "../src/components/ScreenHeader";
+import { Text } from "../src/components/Type";
 
 const PERMIT_STATUS: Record<string, string> = {
   waiting: "Đang chờ cấp/điều chỉnh giấy phép",
@@ -39,7 +41,6 @@ const PERMIT_STATUS: Record<string, string> = {
 
 export default function CaseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
   const { user } = useAuth();
   const [item, setItem] = useState<any>(null);
   const [error, setError] = useState("");
@@ -76,14 +77,8 @@ export default function CaseDetail() {
   const codeName = (k?: string) => (k ? catalog?.violations.find((v) => v.code === k)?.name || k : "—");
 
   return (
-    <SafeAreaView style={styles.container} testID="case-detail-screen">
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} testID="case-detail-back">
-          <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{reporterOnly ? "Tiến độ xử lý" : "Hồ sơ vụ việc"}</Text>
-        <View style={{ width: 36 }} />
-      </View>
+    <SafeAreaView edges={["bottom"]} style={styles.container} testID="case-detail-screen">
+      <ScreenHeader title={reporterOnly ? "Tiến độ xử lý" : "Hồ sơ vụ việc"} backTestID="case-detail-back" />
       {!item && !error ? <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} /> : null}
       {error && !item ? (
         <View style={styles.errorWrap}>
@@ -112,10 +107,32 @@ export default function CaseDetail() {
               overdue={reporterOnly ? false : item.overdue}
             />
 
+            {item.latitude != null && item.longitude != null ? (
+              <View style={{ marginTop: 14 }}>
+                <SatImage lat={item.latitude} lon={item.longitude}>
+                  {staff ? (
+                    <TouchableOpacity
+                      testID="open-directions"
+                      accessibilityLabel="Chỉ đường đến hiện trường"
+                      style={styles.directions}
+                      onPress={() =>
+                        Linking.openURL(
+                          `https://www.google.com/maps/dir/?api=1&destination=${item.latitude},${item.longitude}`
+                        )
+                      }
+                    >
+                      <Ionicons name="navigate-outline" size={17} color={colors.primary} />
+                      <Text style={styles.directionsText}>Chỉ đường</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </SatImage>
+              </View>
+            ) : null}
+
             {reporterOnly ? (
               <>
                 {item.address ? (
-                  <Section title="THÔNG TIN PHẢN ÁNH">
+                  <Section title="Thông tin phản ánh">
                     <Row label="Địa chỉ" value={item.address} />
                     {item.latitude != null ? (
                       <Row label="Toạ độ" value={`${Number(item.latitude).toFixed(5)}, ${Number(item.longitude).toFixed(5)}`} />
@@ -124,10 +141,10 @@ export default function CaseDetail() {
                     <Photos photos={item.photos} label="Ảnh tôi đã gửi" />
                   </Section>
                 ) : null}
-                <Section title="TIẾN ĐỘ XỬ LÝ">
+                <Section title="Tiến độ xử lý">
                   <Timeline items={item.timeline || []} />
                 </Section>
-                <Text style={styles.footNote}>
+                <Text style={[styles.footNote, { marginTop: 14 }]}>
                   Vì lý do bảo mật, người phản ánh chỉ xem được tiến độ xử lý, không xem thông tin người vi phạm.
                 </Text>
               </>
@@ -136,7 +153,7 @@ export default function CaseDetail() {
                 <CaseActionPanel caseData={item} role={user?.role} onUpdated={setItem} />
 
                 {staff ? (
-                  <Section title="THÔNG TIN VỤ VIỆC">
+                  <Section title="Thông tin vụ việc">
                     {item.simulated ? <Text style={styles.simText}>Hồ sơ giả lập</Text> : null}
                     <Row label="Nguồn" value={SOURCE_LABELS[item.source] || item.source || "—"} />
                     {item.ward_name ? <Row label="Xã/phường" value={item.ward_name} /> : null}
@@ -150,18 +167,6 @@ export default function CaseDetail() {
                         }`}
                       />
                     ) : null}
-                    {item.latitude != null && item.longitude != null ? (
-                      <TouchableOpacity
-                        testID="open-directions"
-                        onPress={() =>
-                          Linking.openURL(
-                            `https://www.google.com/maps/dir/?api=1&destination=${item.latitude},${item.longitude}`
-                          )
-                        }
-                      >
-                        <Text style={styles.linkText}>Chỉ đường đến hiện trường</Text>
-                      </TouchableOpacity>
-                    ) : null}
                     <Row label="Tờ / thửa" value={`${item.so_to || "—"} / ${item.so_thua || "—"}`} />
                     <Row label="Loại đất" value={item.loai_dat || "—"} />
                     {item.violation_code ? <Row label="Hành vi" value={item.violation_name || codeName(item.violation_code)} /> : null}
@@ -170,14 +175,14 @@ export default function CaseDetail() {
                     <Photos photos={item.photos} label="Ảnh người dân gửi" />
                   </Section>
                 ) : (
-                  <Section title="THÔNG TIN VỤ VIỆC">
+                  <Section title="Thông tin vụ việc">
                     <Row label="Địa chỉ" value={item.address || "—"} />
                     {item.violation_code ? <Row label="Hành vi" value={item.violation_name || codeName(item.violation_code)} /> : null}
                   </Section>
                 )}
 
                 {staff && item.aerial_photos?.length ? (
-                  <Section title="ẢNH BAY CHỤP">
+                  <Section title="Ảnh bay chụp">
                     {item.aerial_photos.some((p: any) => p.sample) ? (
                       <Text style={styles.simText}>Có ảnh mẫu, không phải ảnh thật tại vị trí này.</Text>
                     ) : null}
@@ -186,7 +191,7 @@ export default function CaseDetail() {
                 ) : null}
 
                 {item.precheck ? (
-                  <Section title="TIỀN KIỂM">
+                  <Section title="Tiền kiểm">
                     <Row label="Kết quả" value={item.precheck.result === "no_violation" ? "Không vi phạm" : "Có dấu hiệu vi phạm"} />
                     {item.precheck.violation_code ? <Row label="Hành vi nghi vấn" value={codeName(item.precheck.violation_code)} /> : null}
                     {item.precheck.notes ? <Row label="Ghi chú" value={item.precheck.notes} /> : null}
@@ -195,7 +200,7 @@ export default function CaseDetail() {
                 ) : null}
 
                 {item.assignment?.officer_name ? (
-                  <Section title="GIAO VIỆC">
+                  <Section title="Giao việc">
                     <Row label="Cán bộ khu vực" value={item.assignment.officer_name} />
                     <Row label="Hạn kiểm tra" value={formatDate(item.assignment.due_date)} />
                     {item.assignment.instructions ? <Row label="Chỉ đạo" value={item.assignment.instructions} /> : null}
@@ -203,7 +208,7 @@ export default function CaseDetail() {
                 ) : null}
 
                 {item.commitments?.length ? (
-                  <Section title={`CAM KẾT TỰ THÁO DỠ (${item.commitments.length}/${item.commitment_max ?? "—"} LẦN)`}>
+                  <Section title={`Cam kết tự tháo dỡ (${item.commitments.length}/${item.commitment_max ?? "—"} LẦN)`}>
                     {item.commitments.map((k: any) => (
                       <View key={k.no} style={styles.block}>
                         <Text style={styles.blockTitle}>Lần {k.no}</Text>
@@ -222,14 +227,14 @@ export default function CaseDetail() {
                 ) : null}
 
                 {item.inspection && !item.inspection.record_no && item.inspection.submitted_at ? (
-                  <Section title="KIỂM TRA THỰC ĐỊA">
+                  <Section title="Kiểm tra thực địa">
                     <Row label="Kết quả" value={item.inspection.description || "—"} />
                     <Photos photos={item.inspection.photos} label="Ảnh hiện trạng" />
                   </Section>
                 ) : null}
 
                 {item.inspection?.record_no ? (
-                  <Section title="BIÊN BẢN VI PHẠM HÀNH CHÍNH">
+                  <Section title="Biên bản vi phạm hành chính">
                     <Row label="Số biên bản" value={item.inspection.record_no} />
                     {item.inspection.description ? <Row label="Nội dung" value={item.inspection.description} /> : null}
                     {item.inspection.area_m2 != null ? <Row label="Diện tích vi phạm" value={`${item.inspection.area_m2} m²`} /> : null}
@@ -256,7 +261,7 @@ export default function CaseDetail() {
                 ) : null}
 
                 {item.repeat ? (
-                  <Section title="TIẾP TỤC THI CÔNG SAU BIÊN BẢN" tone="danger">
+                  <Section title="Tiếp tục thi công sau biên bản" tone="danger">
                     <Row label="Áp dụng" value={item.repeat.clause === "k12" ? "Khoản 12 Điều 25 (sau quyết định)" : "Khoản 11 Điều 25"} />
                     {item.repeat.note ? <Row label="Ghi nhận" value={item.repeat.note} /> : null}
                     <Row label="Người ghi nhận" value={`${item.repeat.by_name || "—"} · ${formatDateTime(item.repeat.at)}`} />
@@ -265,7 +270,7 @@ export default function CaseDetail() {
                 ) : null}
 
                 {item.previous_decisions?.length ? (
-                  <Section title="QUYẾT ĐỊNH TRƯỚC ĐÓ">
+                  <Section title="Quyết định trước đó">
                     {item.previous_decisions.map((d: any) => (
                       <Row
                         key={d.decision_no}
@@ -277,7 +282,7 @@ export default function CaseDetail() {
                 ) : null}
 
                 {item.decision ? (
-                  <Section title="QUYẾT ĐỊNH XỬ PHẠT">
+                  <Section title="Quyết định xử phạt">
                     <Row label="Số quyết định" value={item.decision.decision_no} />
                     {item.decision.issued_date ? <Row label="Ngày ban hành" value={formatDate(item.decision.issued_date)} /> : null}
                     <Row label="Hành vi" value={codeName(item.decision.violation_code)} />
@@ -303,7 +308,7 @@ export default function CaseDetail() {
                 ) : null}
 
                 {item.permit_track ? (
-                  <Section title="CẤP PHÉP THEO ĐIỀU 85">
+                  <Section title="Cấp phép theo Điều 85">
                     <Row label="Trạng thái" value={PERMIT_STATUS[item.permit_track.status] || item.permit_track.status} />
                     <Row
                       label="Hạn được cấp phép"
@@ -316,7 +321,7 @@ export default function CaseDetail() {
                 ) : null}
 
                 {item.remediation ? (
-                  <Section title="KẾT QUẢ KHẮC PHỤC">
+                  <Section title="Kết quả khắc phục">
                     <Row label="Người vi phạm báo" value={item.remediation.fine_paid ? "Đã nộp phạt" : "Chưa nộp phạt"} />
                     {item.remediation.notes ? <Row label="Ghi chú" value={item.remediation.notes} /> : null}
                     <Row label="Báo cáo bởi" value={`${item.remediation.by_name || "—"} · ${formatDateTime(item.remediation.at)}`} />
@@ -326,7 +331,7 @@ export default function CaseDetail() {
                 ) : null}
 
                 {item.fine_payments?.length ? (
-                  <Section title="ĐÃ THU TIỀN PHẠT">
+                  <Section title="Đã thu tiền phạt">
                     {item.fine_payments.map((p: any) => (
                       <View key={p.decision_no} style={styles.block}>
                         <Row label={`Quyết định ${p.decision_no}`} value={formatMoney(p.amount)} />
@@ -339,7 +344,7 @@ export default function CaseDetail() {
                 ) : null}
 
                 {item.reminders?.length ? (
-                  <Section title={`ĐÃ NHẮC CHỦ NHÀ (${item.reminders.length} LẦN)`}>
+                  <Section title={`Đã nhắc chủ nhà (${item.reminders.length} LẦN)`}>
                     {item.reminders.map((r: any, i: number) => (
                       <Row
                         key={i}
@@ -351,7 +356,7 @@ export default function CaseDetail() {
                 ) : null}
 
                 {item.enforcement ? (
-                  <Section title="CƯỠNG CHẾ" tone="danger">
+                  <Section title="Cưỡng chế" tone="danger">
                     {item.enforcement.reason ? <Row label="Lý do đề xuất" value={item.enforcement.reason} /> : null}
                     {item.enforcement.proposed_at ? (
                       <Row label="Đề xuất lúc" value={formatDateTime(item.enforcement.proposed_at)} />
@@ -363,7 +368,7 @@ export default function CaseDetail() {
                 ) : null}
 
                 {item.reinspection ? (
-                  <Section title={item.reinspection.kind === "permit_check" ? "KIỂM TRA SAU CẤP PHÉP" : "HẬU KIỂM"}>
+                  <Section title={item.reinspection.kind === "permit_check" ? "Kiểm tra sau cấp phép" : "Hậu kiểm"}>
                     <Row label="Hạn kiểm tra" value={formatDate(item.reinspection.due_date)} />
                     <Row
                       label="Kết quả"
@@ -384,11 +389,11 @@ export default function CaseDetail() {
                 ) : null}
 
                 {item.files?.length ? (
-                  <Section title="TỆP HỒ SƠ">
+                  <Section title="Tệp hồ sơ">
                     {item.files.map((f: any) => (
-                      <TouchableOpacity key={f.id} onPress={() => Linking.openURL(f.url)} style={styles.row}>
+                      <TouchableOpacity key={f.id} onPress={() => Linking.openURL(f.url)} style={styles.fileRow}>
                         <Text style={styles.linkText}>{f.name}</Text>
-                        <Text style={styles.rowLabel}>
+                        <Text style={styles.footNote}>
                           {catalog?.file_kinds?.[f.kind] || f.kind} · {formatDateTime(f.at)}
                         </Text>
                       </TouchableOpacity>
@@ -397,13 +402,13 @@ export default function CaseDetail() {
                 ) : null}
 
                 {item.closed ? (
-                  <Section title="ĐÓNG HỒ SƠ">
+                  <Section title="Đóng hồ sơ">
                     <Row label="Lý do" value={item.closed.reason || "—"} />
                     <Row label="Người đóng" value={`${item.closed.by_name || "—"} · ${formatDateTime(item.closed.at)}`} />
                   </Section>
                 ) : null}
 
-                <Section title="DÒNG THỜI GIAN">
+                <Section title="Dòng thời gian">
                   <Timeline items={item.timeline || []} />
                 </Section>
               </>
@@ -417,9 +422,9 @@ export default function CaseDetail() {
 
 function Section({ title, children, tone }: { title: string; children: ReactNode; tone?: "danger" }) {
   return (
-    <View style={{ marginTop: spacing.lg }}>
+    <View style={[styles.card, tone === "danger" && { borderColor: "#F0C7C3" }]}>
       <Text style={[styles.sectionTitle, tone === "danger" && { color: colors.alert }]}>{title}</Text>
-      <View style={[styles.card, tone === "danger" && { borderColor: "#FECACA" }]}>{children}</View>
+      {children}
     </View>
   );
 }
@@ -428,39 +433,41 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   return (
     <View style={styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={[styles.rowValue, strong && { fontWeight: "800", fontSize: 16 }]}>{value}</Text>
+      <Text style={[styles.rowValue, strong && { fontWeight: "700", fontSize: 17, lineHeight: 24 }]}>{value}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  header: {
+  card: { backgroundColor: "#fff", borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 15, marginTop: 14 },
+  sectionTitle: { fontSize: 16, fontWeight: "600", color: colors.text, marginBottom: 10 },
+  row: { flexDirection: "row", gap: 12, paddingVertical: 4 },
+  rowLabel: { width: "36%", fontSize: 14, lineHeight: 21, color: colors.textMuted },
+  rowValue: { flex: 1, fontSize: 14, lineHeight: 21, fontWeight: "500", color: colors.text },
+  fileRow: { paddingVertical: 6, minHeight: 44 },
+  block: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, marginTop: 10 },
+  blockTitle: { fontSize: 15, fontWeight: "600", color: colors.text, marginBottom: 2 },
+  directions: {
+    position: "absolute",
+    left: 10,
+    bottom: 10,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    gap: 7,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 10,
     backgroundColor: "#fff",
   },
-  backBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 16, fontWeight: "800", color: colors.text },
+  directionsText: { fontSize: 15, fontWeight: "600", color: colors.primary },
   errorWrap: { padding: spacing.lg, alignItems: "center" },
   error: { color: colors.alert, textAlign: "center" },
   retry: { marginTop: 10, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 999 },
   retryText: { color: colors.primary, fontWeight: "700" },
-  sectionTitle: { fontSize: 11, fontWeight: "800", color: colors.textMuted, letterSpacing: 1.1, marginBottom: 8 },
-  card: { backgroundColor: "#fff", borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: spacing.md },
-  row: { marginBottom: 8 },
-  rowLabel: { fontSize: 11, color: colors.textMuted },
-  rowValue: { fontSize: 14, color: colors.text, marginTop: 1, lineHeight: 19 },
-  block: { borderLeftWidth: 2, borderLeftColor: colors.primary, paddingLeft: 10, marginBottom: 12 },
-  blockTitle: { fontWeight: "800", color: colors.text, marginBottom: 4 },
-  linkText: { color: colors.primary, fontWeight: "700", fontSize: 13, marginBottom: 8 },
-  simText: { color: "#B45309", fontWeight: "700", fontSize: 12, marginBottom: 8 },
-  warnText: { color: colors.alert, fontWeight: "700", fontSize: 12, marginTop: 4 },
-  legalNote: { fontSize: 11, color: colors.textMuted, fontStyle: "italic", marginTop: 8, lineHeight: 16 },
-  footNote: { fontSize: 11, color: colors.textMuted, marginTop: spacing.md, lineHeight: 16 },
+  linkText: { color: colors.primary, fontWeight: "600", fontSize: 15 },
+  simText: { color: "#7A4B00", fontWeight: "700", fontSize: 13, marginBottom: 8 },
+  warnText: { color: colors.alert, fontWeight: "700", fontSize: 13, marginTop: 4 },
+  legalNote: { fontSize: 13, color: colors.textMuted, marginTop: 8, lineHeight: 19 },
+  footNote: { fontSize: 13, color: colors.textMuted, lineHeight: 19 },
 });

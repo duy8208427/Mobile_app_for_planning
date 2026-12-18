@@ -1,13 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  RefreshControl,
-  useWindowDimensions,
-} from "react-native";
+import { View, StyleSheet, FlatList, TouchableOpacity, RefreshControl, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -18,6 +10,8 @@ import { colors, spacing } from "../src/theme";
 import { violationMapHtml, type MapPoint } from "../src/mapHtml";
 import { caseDetailHref, formatDateTime } from "../src/cases";
 import PhotoStrip from "../src/components/PhotoStrip";
+import ScreenHeader from "../src/components/ScreenHeader";
+import { Text } from "../src/components/Type";
 
 type Violation = {
   id: string;
@@ -49,6 +43,10 @@ const RULE: Record<string, string> = {
 };
 
 export default function ViolationsMap() {
+  return <MapScreen />;
+}
+
+export function MapScreen({ tab = false }: { tab?: boolean }) {
   const router = useRouter();
   const { user } = useAuth();
   const isStaff = user?.role === "manager" || user?.role === "admin";
@@ -116,20 +114,9 @@ export default function ViolationsMap() {
   );
 
   return (
-    <SafeAreaView style={styles.container} testID="violations-map-screen">
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} testID="violations-map-back">
-          <Ionicons name="chevron-back" size={24} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.title}>{isStaff ? "Bản đồ sai phạm" : "Phản ánh của tôi"}</Text>
-        <View style={{ width: 24 }} />
-      </View>
-      <Text style={styles.hint}>
-        {isStaff
-          ? `${points.length} chấm đỏ là vị trí bị báo cáo, đang xử lý. Vùng tím là nghi vấn AI từ flycam, cần xác minh.`
-          : `${points.length} chấm đỏ là các vị trí bạn đã báo cáo và đang được xử lý.`}
-      </Text>
-      <View style={{ height: Math.min(380, height * 0.42) }}>
+    <SafeAreaView edges={["bottom"]} style={styles.container} testID="violations-map-screen">
+      <ScreenHeader title={isStaff ? "Bản đồ sai phạm" : "Phản ánh của tôi"} back={!tab} backTestID="violations-map-back" />
+      <View style={{ height: Math.max(280, height * 0.48) }}>
         <MapHtmlView html={html} onMessage={onMapMessage} />
       </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -146,9 +133,14 @@ export default function ViolationsMap() {
             }}
           />
         }
-        contentContainerStyle={{ padding: spacing.lg }}
+        contentContainerStyle={{ padding: spacing.md }}
         ListHeaderComponent={
           <View>
+            <Text style={styles.hint}>
+              {isStaff
+                ? `${points.length} điểm đang xử lý. Chấm đỏ là vị trí bị báo cáo, vùng tím là nghi vấn AI cần xác minh.`
+                : `${points.length} vị trí anh/chị đã báo, đang được xử lý.`}
+            </Text>
             {points.map((p) => (
               <View key={p.id} style={styles.card}>
                 <View style={{ flex: 1 }}>
@@ -170,7 +162,7 @@ export default function ViolationsMap() {
                 </View>
               </View>
             ))}
-            {isStaff && items.length ? <Text style={styles.section}>NGHI VẤN AI TỪ FLYCAM</Text> : null}
+            {isStaff && items.length ? <Text style={styles.section}>Nghi vấn AI từ flycam</Text> : null}
           </View>
         }
         ListEmptyComponent={points.length ? null : <Text style={styles.empty}>Chưa có điểm sai phạm nào</Text>}
@@ -202,38 +194,26 @@ export default function ViolationsMap() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  title: { fontSize: 18, fontWeight: "800", color: colors.text },
-  hint: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.sm,
-    color: colors.textMuted,
-    fontSize: 12,
-  },
-  error: { color: colors.alert, paddingHorizontal: spacing.lg, marginTop: 8 },
-  empty: { color: colors.textMuted, textAlign: "center", marginTop: 24 },
+  title: { fontSize: 18, fontWeight: "700", color: colors.text },
+  hint: { color: colors.textMuted, fontSize: 14, lineHeight: 21, marginBottom: 14 },
   card: {
-    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: 8,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  pointHead: { flexDirection: "row", alignItems: "center", gap: 6 },
-  redDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: "#DC2626" },
-  sim: { fontSize: 11, fontWeight: "700", color: "#B45309" },
-  late: { fontSize: 11, fontWeight: "700", color: colors.alert },
-  section: { fontSize: 11, fontWeight: "800", color: colors.textMuted, letterSpacing: 1, marginVertical: 8 },
-  rule: { fontWeight: "800", color: colors.primary, fontSize: 12 },
-  reason: { color: colors.text, marginTop: 4, fontSize: 14 },
-  meta: { color: colors.textMuted, marginTop: 6, fontSize: 12 },
+  pointHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  redDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.dot },
+  rule: { color: colors.textMuted, fontSize: 13 },
+  sim: { fontSize: 13, color: colors.warning },
+  late: { fontSize: 13, fontWeight: "600", color: colors.alert },
+  reason: { color: colors.text, fontSize: 16, lineHeight: 23, fontWeight: "600", marginTop: 3 },
+  meta: { color: colors.textMuted, fontSize: 13, lineHeight: 19, marginTop: 2 },
+  error: { color: colors.alert, paddingHorizontal: spacing.lg, marginTop: 8 },
+  empty: { color: colors.textMuted, textAlign: "center", marginTop: 24 },
+  section: { fontSize: 16, fontWeight: "600", color: colors.text, marginVertical: 8 },
 });

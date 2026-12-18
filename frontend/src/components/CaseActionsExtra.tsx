@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { View, Text } from "react-native";
+import { View } from "react-native";
 import { daysUntil, formatDate, formatMoney, isValidIsoDate, isoInDays, notify } from "../cases";
 import PhotoPicker from "./PhotoPicker";
 import { Chips, DateField, FieldLabel, InfoBox, Input, SubmitButton, styles, type FormProps } from "./FormParts";
+import { Text } from "./Type";
 
 export function OfficerPicker({
   officers,
@@ -37,9 +38,9 @@ export function NoViolationForm({ submit, busy }: FormProps) {
   const [photos, setPhotos] = useState<string[]>([]);
   return (
     <View>
-      <FieldLabel>KẾT QUẢ KIỂM TRA *</FieldLabel>
+      <FieldLabel>Kết quả kiểm tra *</FieldLabel>
       <Input value={note} onChangeText={setNote} multiline placeholder="Công trình đúng giấy phép, đúng loại đất..." />
-      <PhotoPicker label="ẢNH HIỆN TRẠNG * (1–6)" photos={photos} onChange={setPhotos} max={6} />
+      <PhotoPicker label="Ảnh hiện trạng * (1–6)" photos={photos} onChange={setPhotos} max={6} />
       <SubmitButton
         busy={busy}
         label="Kết luận không vi phạm, đóng hồ sơ"
@@ -74,15 +75,15 @@ export function CommitForm({ caseData, catalog, submit, busy }: FormProps) {
       <InfoBox>
         Cam kết lần {done + 1}/{max}. Hạn tháo dỡ tối đa {days} ngày kể từ hôm nay.
       </InfoBox>
-      <FieldLabel>CHỦ NHÀ / CHỦ CÔNG TRÌNH *</FieldLabel>
+      <FieldLabel>Chủ nhà / chủ công trình *</FieldLabel>
       <Input value={name} onChangeText={setName} placeholder="Họ tên chủ nhà" testID="commit-name-input" />
       <Input value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="Số điện thoại chủ nhà" style={{ marginTop: 8 }} />
       <Input value={address} onChangeText={setAddress} placeholder="Địa chỉ chủ nhà" style={{ marginTop: 8 }} />
-      <FieldLabel>NỘI DUNG CAM KẾT *</FieldLabel>
+      <FieldLabel>Nội dung cam kết *</FieldLabel>
       <Input value={content} onChangeText={setContent} multiline placeholder="Tự tháo dỡ phần mái che xây lấn..." testID="commit-content-input" />
-      <FieldLabel>HẠN TỰ THÁO DỠ *</FieldLabel>
+      <FieldLabel>Hạn tự tháo dỡ *</FieldLabel>
       <DateField value={due} onChange={setDue} quick={[5, 6, 7].filter((n) => n < days).concat(days)} />
-      <PhotoPicker label="ẢNH BIÊN BẢN CAM KẾT CÓ CHỮ KÝ * (1–6)" photos={photos} onChange={setPhotos} max={6} />
+      <PhotoPicker label="Ảnh biên bản cam kết có chữ ký * (1–6)" photos={photos} onChange={setPhotos} max={6} />
       <SubmitButton
         busy={busy}
         label="Lưu cam kết"
@@ -120,7 +121,7 @@ export function RecheckForm({ caseData, submit, busy }: FormProps) {
       <InfoBox>
         Cam kết lần {last?.no}: {last?.content} Hẹn tháo dỡ ngày {formatDate(last?.due_date)}.
       </InfoBox>
-      <FieldLabel>KẾT QUẢ</FieldLabel>
+      <FieldLabel>Kết quả</FieldLabel>
       <Chips
         testIDPrefix="recheck"
         options={[
@@ -135,8 +136,8 @@ export function RecheckForm({ caseData, submit, busy }: FormProps) {
           Chưa đến hạn cam kết. Nếu hộ dân chống đối hoặc xây tiếp, hãy lập biên bản vi phạm thay vì chờ.
         </InfoBox>
       ) : null}
-      <PhotoPicker label="ẢNH HIỆN TRẠNG * (1–6)" photos={photos} onChange={setPhotos} max={6} />
-      <FieldLabel>GHI CHÚ</FieldLabel>
+      <PhotoPicker label="Ảnh hiện trạng * (1–6)" photos={photos} onChange={setPhotos} max={6} />
+      <FieldLabel>Ghi chú</FieldLabel>
       <Input value={note} onChangeText={setNote} multiline />
       <SubmitButton
         busy={busy}
@@ -166,14 +167,14 @@ export function RemindForm({ caseData, catalog, submit, busy }: FormProps) {
           ? ` Quá hạn và đã nhắc từ ${max} lần trong bước này thì hồ sơ tự chuyển sang đề xuất cưỡng chế.`
           : ""}
       </Text>
-      <FieldLabel>HÌNH THỨC NHẮC</FieldLabel>
+      <FieldLabel>Hình thức nhắc</FieldLabel>
       <Chips
         testIDPrefix="remind"
         options={Object.entries(catalog?.remind_methods || {}).map(([value, label]) => ({ value, label }))}
         value={method}
         onChange={setMethod}
       />
-      <FieldLabel>GHI CHÚ</FieldLabel>
+      <FieldLabel>Ghi chú</FieldLabel>
       <Input value={note} onChangeText={setNote} multiline placeholder="Chủ nhà hẹn..." />
       <SubmitButton
         busy={busy}
@@ -194,7 +195,7 @@ export function ConfirmFineForm({ caseData, submit, busy }: FormProps) {
   const sent = chosen?.decision_no === caseData.decision?.decision_no ? caseData.remediation?.receipt_photo : null;
   return (
     <View>
-      <FieldLabel>QUYẾT ĐỊNH</FieldLabel>
+      <FieldLabel>Quyết định</FieldLabel>
       <Chips
         options={unpaid.map((d) => ({ value: d.decision_no, label: `${d.decision_no} · ${formatMoney(d.fine_amount)}` }))}
         value={chosen?.decision_no}
@@ -202,12 +203,12 @@ export function ConfirmFineForm({ caseData, submit, busy }: FormProps) {
       />
       {sent ? <InfoBox>Người vi phạm đã gửi ảnh biên lai, xem ở mục Kết quả khắc phục bên dưới.</InfoBox> : null}
       <PhotoPicker
-        label={sent ? "ẢNH BIÊN LAI KHÁC (NẾU CẦN)" : "ẢNH BIÊN LAI *"}
+        label={sent ? "Ảnh biên lai khác (nếu cần)" : "Ảnh biên lai *"}
         photos={receipt}
         onChange={setReceipt}
         max={1}
       />
-      <FieldLabel>GHI CHÚ</FieldLabel>
+      <FieldLabel>Ghi chú</FieldLabel>
       <Input value={note} onChangeText={setNote} multiline />
       <SubmitButton
         busy={busy}
@@ -233,11 +234,11 @@ export function EnforcementForm({ caseData, submit, busy }: FormProps) {
       <Text style={styles.paragraph}>
         Cơ quan có thẩm quyền ra quyết định và tổ chức cưỡng chế bên ngoài ứng dụng. Ở đây chỉ ghi kết quả và lưu chứng cứ.
       </Text>
-      <FieldLabel>SỐ QUYẾT ĐỊNH CƯỠNG CHẾ (NẾU CÓ)</FieldLabel>
+      <FieldLabel>Số quyết định cưỡng chế (nếu có)</FieldLabel>
       <Input value={decisionNo} onChangeText={setDecisionNo} />
-      <FieldLabel>KẾT QUẢ THI HÀNH *</FieldLabel>
+      <FieldLabel>Kết quả thi hành *</FieldLabel>
       <Input value={note} onChangeText={setNote} multiline />
-      <PhotoPicker label="ẢNH, BIÊN BẢN THI HÀNH * (1–6)" photos={photos} onChange={setPhotos} max={6} />
+      <PhotoPicker label="Ảnh, biên bản thi hành * (1–6)" photos={photos} onChange={setPhotos} max={6} />
       <SubmitButton
         busy={busy}
         label="Ghi nhận đã thi hành"
@@ -259,13 +260,13 @@ export function ReassignForm({ caseData, officers, submit, busy }: FormProps) {
   return (
     <View>
       <Text style={styles.paragraph}>Đang phụ trách: {caseData.assignment?.officer_name || "chưa có"}.</Text>
-      <FieldLabel>CHUYỂN CHO</FieldLabel>
+      <FieldLabel>Chuyển cho</FieldLabel>
       {others && !others.length ? (
         <Text style={styles.ctxMuted}>Không có cán bộ khác phụ trách khu vực này.</Text>
       ) : (
         <OfficerPicker officers={others ?? null} value={officerId} onChange={setOfficerId} />
       )}
-      <FieldLabel>LÝ DO</FieldLabel>
+      <FieldLabel>Lý do</FieldLabel>
       <Input value={note} onChangeText={setNote} multiline />
       <SubmitButton
         busy={busy}

@@ -1,18 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  RefreshControl,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { View, StyleSheet, FlatList, TouchableOpacity, RefreshControl } from "react-native";
+import ScreenHeader from "../../src/components/ScreenHeader";
 import { Ionicons } from "@expo/vector-icons";
 import { api } from "../../src/api";
 import { colors, spacing } from "../../src/theme";
 import { useRouter, type Href } from "expo-router";
-import { caseDetailHref } from "../../src/cases";
+import { caseDetailHref, formatDateTime } from "../../src/cases";
+import { Text } from "../../src/components/Type";
 
 export default function Notifications() {
   const router = useRouter();
@@ -63,17 +57,20 @@ export default function Notifications() {
   };
 
   return (
-    <SafeAreaView style={styles.container} testID="notifications-screen">
-      <View style={styles.header}>
-        <Text style={styles.title}>Thông báo</Text>
-        <TouchableOpacity onPress={markAll} testID="mark-all-read-button">
-          <Text style={styles.markAll}>Đánh dấu đã đọc</Text>
-        </TouchableOpacity>
-      </View>
+    <View style={styles.container} testID="notifications-screen">
+      <ScreenHeader
+        title="Thông báo"
+        back={false}
+        right={
+          <TouchableOpacity onPress={markAll} testID="mark-all-read-button" style={styles.markBtn}>
+            <Text style={styles.markAll}>Đánh dấu đã đọc</Text>
+          </TouchableOpacity>
+        }
+      />
       <FlatList
         data={items}
         keyExtractor={(i) => i.id}
-        contentContainerStyle={{ padding: spacing.lg }}
+        contentContainerStyle={{ padding: spacing.md }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={
           <View style={styles.empty}>
@@ -87,47 +84,39 @@ export default function Notifications() {
             style={[styles.card, !item.read && styles.cardUnread]}
             onPress={() => onPress(item)}
           >
-            <View style={[styles.dot, { backgroundColor: !item.read ? colors.primary : "transparent" }]} />
+            <View style={[styles.dot, { backgroundColor: item.read ? "transparent" : colors.alert }]} />
             <View style={{ flex: 1 }}>
               <Text style={styles.itemTitle}>{item.title}</Text>
               <Text style={styles.itemBody} numberOfLines={2}>{item.body}</Text>
-              <Text style={styles.itemTime}>{new Date(item.created_at).toLocaleString("vi-VN")}</Text>
+              <Text style={styles.itemTime}>{formatDateTime(item.created_at)}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
         )}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  title: { fontSize: 24, fontWeight: "800", color: colors.text, letterSpacing: -0.3 },
-  markAll: { color: colors.primary, fontWeight: "600", fontSize: 13 },
+  markBtn: { minHeight: 44, justifyContent: "center" },
+  markAll: { color: "#fff", fontWeight: "500", fontSize: 14 },
   card: {
-    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: 8,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 10,
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 10,
   },
-  cardUnread: { borderLeftWidth: 3, borderLeftColor: colors.primary },
-  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
-  itemTitle: { fontWeight: "700", color: colors.text, fontSize: 14 },
-  itemBody: { color: colors.textMuted, fontSize: 13, marginTop: 2 },
-  itemTime: { color: colors.textMuted, fontSize: 11, marginTop: 6 },
+  cardUnread: { backgroundColor: colors.primarySoft, borderColor: colors.primarySoft },
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 7 },
+  itemTitle: { fontWeight: "600", color: colors.text, fontSize: 15, lineHeight: 22 },
+  itemBody: { color: colors.text, fontSize: 14, lineHeight: 21, marginTop: 2 },
+  itemTime: { color: colors.textMuted, fontSize: 13, marginTop: 6 },
   empty: { alignItems: "center", padding: spacing.xl, gap: 8 },
   emptyText: { color: colors.textMuted },
 });

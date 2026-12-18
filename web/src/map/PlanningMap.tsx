@@ -1,9 +1,11 @@
 import maplibregl from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { fetchCasePoints, getApiBase, getToken } from "../api/client";
 import { PhotoGrid } from "../components/CaseUi";
-import { SOURCE_LABEL, formatDateTime } from "../lib/caseUtils";
+import { Icon } from "../components/Icon";
+import { StatusChip } from "../components/StatusChip";
+import { SOURCE_LABEL, formatDateTime, plain } from "../lib/caseUtils";
 import type { CadastreExtent, CasePoint, GeoJSONFeatureCollection } from "../api/types";
 
 // Opens on a dense part of the cadastral GDB (Cao Lãnh). The current GDB has no
@@ -56,6 +58,8 @@ const FIELD_FALLBACK: Record<string, string[]> = {
 };
 
 interface PlanningMapProps {
+  /** Buttons shown next to the search box. */
+  toolbar?: ReactNode;
   className?: string;
   missionId?: string;
   /** Phóng tới chấm đỏ của hồ sơ này. */
@@ -66,10 +70,10 @@ const EMPTY: GeoJSONFeatureCollection = { type: "FeatureCollection", features: [
 
 const PARCEL_FILL = {
   "fill-color": "#d62828",
-  "fill-opacity": 0.55,
+  "fill-opacity": 0.22,
 };
 
-const PARCEL_LINE = { "line-color": "#7f1010", "line-width": 0.7 };
+const PARCEL_LINE = { "line-color": "#d62828", "line-width": 1 };
 
 async function fetchJson<T>(path: string): Promise<T | null> {
   const token = getToken();
@@ -261,7 +265,7 @@ function addCasePoints(map: maplibregl.Map, points: CasePoint[]) {
   });
 }
 
-export function PlanningMap({ className = "", missionId, focusCaseId }: PlanningMapProps) {
+export function PlanningMap({ className = "", missionId, focusCaseId, toolbar }: PlanningMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const reloadRef = useRef<(() => Promise<void>) | null>(null);
@@ -277,6 +281,8 @@ export function PlanningMap({ className = "", missionId, focusCaseId }: Planning
   const [showCases, setShowCases] = useState(true);
   const [casePoints, setCasePoints] = useState<CasePoint[] | null>(null);
   const [selectedCases, setSelectedCases] = useState<CasePoint[]>([]);
+  const [query, setQuery] = useState("");
+  const [layersOpen, setLayersOpen] = useState(() => window.innerWidth >= 640);
   const [pointerCount, setPointerCount] = useState(0);
   const [extentBounds, setExtentBounds] = useState<[[number, number], [number, number]] | null>(
     null,
@@ -318,20 +324,20 @@ export function PlanningMap({ className = "", missionId, focusCaseId }: Planning
       maxZoom: 20,
     });
 
-    map.addControl(new maplibregl.NavigationControl(), "top-right");
+    map.addControl(new maplibregl.NavigationControl(), "bottom-right");
     mapRef.current = map;
     let ready = false;
     let debounce: number | undefined;
     const reloadParcels = async () => {
       if (!showCadastreRef.current) {
         setLayerVisible(map, ["parcels-fill", "parcels-line"], false);
-        setHint("Đã tắt lớp thửa — chỉ còn ảnh vệ tinh (như tắt layer QGIS)");
+        setHint("Đã tắt lớp thửa");
         return;
       }
       if (map.getZoom() < MIN_PARCEL_ZOOM) {
         addFillLine(map, "parcels", EMPTY, PARCEL_FILL, PARCEL_LINE);
         setLayerVisible(map, ["parcels-fill", "parcels-line"], true);
-        setHint("Phóng to (zoom ≥ 11) để vẽ thửa đỏ trên ảnh vệ tinh");
+        setHint("Phóng to để hiện ranh thửa");
         return;
       }
       const data = await fetchParcelsCovering(map);
@@ -483,7 +489,7 @@ export function PlanningMap({ className = "", missionId, focusCaseId }: Planning
     const map = mapRef.current;
     if (map) setLayerVisible(map, ["parcels-fill", "parcels-line"], on);
     if (on) void reloadRef.current?.();
-    else setHint("Đã tắt lớp thửa — chỉ còn ảnh vệ tinh (như tắt layer QGIS)");
+    else setHint("Đã tắt lớp thửa");
   };
 
   const toggleBuildings = (on: boolean) => {
@@ -514,102 +520,138 @@ export function PlanningMap({ className = "", missionId, focusCaseId }: Planning
     }
   };
 
+  const found = (casePoints || [])
+    .filter((p) => plain([p.code, p.title, p.ward_name].join(" ")).includes(plain(query.trim())))
+    .slice(0, 8);
   const qgis = selectedProps ? qgisRows(selectedProps) : [];
   const rule = selectedProps ? String(selectedProps.rule_id || "") : "";
 
   return (
     <div className={`relative flex flex-1 flex-col ${className}`}>
       <div ref={containerRef} className="h-full min-h-[400px] w-full flex-1" />
-      <div className="absolute right-4 top-14 max-w-xs border border-border-subtle bg-surface-white/95 p-3 text-xs shadow-sm">
-        <p className="font-semibold">Lớp bản đồ (như QGIS)</p>
-        {parcelCount > 0 && (
-          <p className="text-text-muted">{parcelCount.toLocaleString("vi-VN")} thửa (GDB)</p>
-        )}
-        <p className="mt-1">{hint}</p>
-        <label className="mt-2 flex cursor-pointer items-center gap-2 font-semibold">
-          <input type="checkbox" checked={showCases} onChange={(e) => toggleCases(e.target.checked)} />
-          <span className="inline-block h-3 w-3 rounded-full bg-[#ff0000]" aria-hidden />
-          <span data-testid="case-point-count">{casePoints ? `${casePoints.length} điểm bị báo sai phạm` : "Đang tải điểm bị báo sai phạm…"}</span>
-        </label>
-        {!!casePoints?.length && (
-          <button type="button" className="text-xs text-primary underline" onClick={fitCases}>
-            Xem tất cả chấm đỏ
-          </button>
-        )}
-        <label className="mt-2 flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            checked={showSatellite}
-            onChange={(e) => toggleSatellite(e.target.checked)}
-          />
-          Ảnh vệ tinh
-        </label>
-        <label className="mt-1 flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            checked={showCadastre}
-            onChange={(e) => toggleCadastre(e.target.checked)}
-          />
-          Thửa địa chính (đỏ)
-        </label>
-        <label className="mt-1 flex cursor-pointer items-center gap-2">
-          <input
-            type="checkbox"
-            checked={showBuildings}
-            onChange={(e) => toggleBuildings(e.target.checked)}
-          />
-          Mái nhà YOLO
-        </label>
-        {extentBounds && (
-          <button
-            type="button"
-            className="mt-2 text-xs text-primary underline"
-            onClick={() => mapRef.current?.fitBounds(extentBounds, { padding: 32, duration: 400 })}
-          >
-            Xem toàn ranh GDB
-          </button>
-        )}
-        <p className="mt-2 text-text-muted">
-          {pointerCount} nghi vấn AI · tím sai MDSD · cam lấn ranh · vàng nhà mới
-        </p>
+      <div className="pointer-events-none absolute inset-x-4 top-4 flex flex-col items-start gap-3 *:pointer-events-auto">
+        <div className="flex w-full flex-wrap gap-2.5">
+          <div className="relative w-full max-w-sm">
+            <label className={`flex min-h-11 items-center gap-2.5 px-3.5 ${float}`}>
+              <Icon name="search" className="text-text-muted" />
+              <input
+                type="search"
+                aria-label="Tìm điểm sai phạm"
+                placeholder="Tìm mã hồ sơ, địa chỉ…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="min-w-0 flex-1 text-sm !outline-none"
+              />
+            </label>
+            {query.trim() && (
+              <ul className={`absolute inset-x-0 top-full z-10 mt-1.5 max-h-72 overflow-auto py-1.5 ${float}`}>
+                {found.map((p) => (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      className="w-full rounded-none px-4 py-2 text-left text-sm hover:bg-background-base"
+                      onClick={() => {
+                        setQuery("");
+                        setSelectedProps(null);
+                        setSelectedCases([p]);
+                        mapRef.current?.flyTo({ center: [p.longitude, p.latitude], zoom: 17, duration: 600 });
+                      }}
+                    >
+                      <span className="block truncate font-semibold">{p.title}</span>
+                      <span className="text-xs text-text-muted">{[p.code, p.ward_name].filter(Boolean).join(" · ")}</span>
+                    </button>
+                  </li>
+                ))}
+                {found.length === 0 && <li className="px-4 py-2 text-sm text-text-muted">Không có điểm nào khớp.</li>}
+              </ul>
+            )}
+          </div>
+          {toolbar}
+        </div>
+        <details open={layersOpen} onToggle={(e) => setLayersOpen(e.currentTarget.open)} className={`w-64 px-4 py-3 text-sm ${float}`}>
+          <summary className="flex cursor-pointer list-none items-center justify-between font-semibold">
+            Lớp bản đồ
+            <Icon name="down" className={layersOpen ? "rotate-180" : ""} />
+          </summary>
+          <LayerToggle checked={showCases} onChange={toggleCases} swatch="rounded-full bg-[#ff0000]">
+            <span data-testid="case-point-count">{casePoints ? `${casePoints.length} điểm bị báo sai phạm` : "Đang tải điểm bị báo sai phạm…"}</span>
+          </LayerToggle>
+          <LayerToggle checked={showCadastre} onChange={toggleCadastre} swatch="border-2 border-[#d62828]">
+            Thửa địa chính
+          </LayerToggle>
+          <LayerToggle checked={showBuildings} onChange={toggleBuildings} swatch="border-2 border-[#b45309] bg-[#f59e0b]/50">
+            Mái nhà do AI nhận diện
+          </LayerToggle>
+          <LayerToggle checked={showSatellite} onChange={toggleSatellite} swatch="bg-[#4c6b43]">
+            Ảnh vệ tinh
+          </LayerToggle>
+          <p className="mt-2 border-t border-border-subtle pt-2 text-xs text-text-muted">
+            {pointerCount} nghi vấn AI: tím sai mục đích, cam lấn ranh, vàng nhà mới
+          </p>
+          <p className="mt-1 text-xs text-text-muted">
+            {hint}
+            {parcelCount > 0 && ` · tổng ${parcelCount.toLocaleString("vi-VN")} thửa`}
+          </p>
+          {extentBounds && (
+            <button
+              type="button"
+              className="mt-1 text-xs font-semibold text-primary hover:underline"
+              onClick={() => mapRef.current?.fitBounds(extentBounds, { padding: 32, duration: 400 })}
+            >
+              Xem toàn vùng có dữ liệu thửa
+            </button>
+          )}
+        </details>
       </div>
+      {!!casePoints?.length && (
+        <button
+          type="button"
+          className={`absolute bottom-4 left-4 min-h-11 px-4 text-sm font-semibold text-primary ${float}`}
+          onClick={fitCases}
+        >
+          Xem tất cả chấm đỏ
+        </button>
+      )}
       {selectedCases.length > 0 && (
-        <div className="absolute bottom-4 left-4 max-h-[75%] w-96 max-w-[90%] space-y-4 overflow-auto border border-border-strong bg-surface-white p-4 text-sm shadow-lg">
+        <aside aria-label="Điểm đang chọn" className={`${card} divide-y divide-border-subtle`}>
           {selectedCases.map((p) => (
-            <div key={p.id} data-testid="case-popup">
-              <p className="font-mono text-xs font-semibold text-primary">
-                {p.code}
-                {p.simulated && <span className="ml-2 bg-orange-100 px-1.5 font-sans text-text-main">Giả lập</span>}
-              </p>
-              <p className="font-semibold">{p.title}</p>
-              <p className="text-text-muted">
-                {SOURCE_LABEL[p.source] || p.source} · {formatDateTime(p.created_at)}
-              </p>
-              <p className={p.overdue ? "font-semibold text-accent-alert" : ""}>
-                {p.status_label}
-                {p.overdue ? " (quá hạn)" : ""}
-              </p>
-              <p className="text-xs text-text-muted">
-                {[p.ward_name, `${p.latitude.toFixed(5)}, ${p.longitude.toFixed(5)}`].filter(Boolean).join(" · ")}
-              </p>
-              <PhotoGrid photos={p.photos} label="Ảnh người dân gửi" />
+            <div key={p.id} data-testid="case-popup" className="px-5 pb-5 pt-2">
+              <PhotoGrid photos={p.photos} lead />
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <span className="shrink-0 text-xs text-text-muted">{p.code}</span>
+                <StatusChip c={p} />
+              </div>
+              <h2 className="mt-1 text-base font-semibold">{p.title}</h2>
+              <dl className="mt-3 grid grid-cols-[5.5rem_1fr] gap-y-1.5">
+                <dt className="text-text-muted">Vị trí</dt>
+                <dd className="font-medium">{p.ward_name || "Chưa rõ xã/phường"}</dd>
+                <dt className="text-text-muted">Tọa độ</dt>
+                <dd>{p.latitude.toFixed(5)}, {p.longitude.toFixed(5)}</dd>
+                <dt className="text-text-muted">Nguồn</dt>
+                <dd>
+                  {SOURCE_LABEL[p.source] || p.source} · {formatDateTime(p.created_at)}
+                </dd>
+              </dl>
+              {p.overdue && <p className="mt-2 font-semibold text-accent-alert">Quá hạn xử lý</p>}
+              {p.simulated && <p className="mt-2 text-xs font-medium text-accent-warning">Hồ sơ giả lập</p>}
               <PhotoGrid photos={(p.aerial_photos || []).map((a) => a.image)} label="Ảnh bay chụp" />
               {!p.photos.length && !p.aerial_photos?.length && (
                 <p className="mt-2 text-xs text-text-muted">Chưa có ảnh trên bản đồ. Mở hồ sơ để xem chi tiết.</p>
               )}
-              <Link to={`/admin/cases/${p.id}`} className="mt-3 inline-block font-semibold text-primary underline">
+              <Link
+                to={`/admin/cases/${p.id}`}
+                className="mt-4 flex min-h-11 items-center justify-center bg-primary font-semibold text-white hover:bg-primary-hover"
+              >
                 Mở hồ sơ để xử lý
               </Link>
             </div>
           ))}
-          <button type="button" className="text-xs text-primary underline" onClick={() => setSelectedCases([])}>
-            Đóng
-          </button>
-        </div>
+          <CloseButton onClick={() => setSelectedCases([])} />
+        </aside>
       )}
       {selectedProps && (
-        <div className="absolute bottom-4 left-4 max-h-[55%] max-w-sm overflow-auto border border-border-strong bg-surface-white p-4 shadow-lg">
-          <p className="text-xs font-medium uppercase tracking-widest text-text-muted">
+        <aside aria-label="Thửa đang chọn" className={`${card} p-5`}>
+          <p className="text-xs font-medium text-text-muted">
             {selectedKind}
           </p>
           <p className="mt-1 font-semibold">
@@ -643,15 +685,40 @@ export function PlanningMap({ className = "", missionId, focusCaseId }: Planning
               </div>
             ))}
           </dl>
-          <button
-            type="button"
-            className="mt-2 text-xs text-primary underline"
-            onClick={() => setSelectedProps(null)}
-          >
-            Đóng
-          </button>
-        </div>
+          <CloseButton onClick={() => setSelectedProps(null)} />
+        </aside>
       )}
     </div>
+  );
+}
+
+const float = "rounded-xl bg-surface-white shadow-[0_2px_14px_rgba(0,0,0,0.22)]";
+const card = `absolute inset-x-4 bottom-4 max-h-[60%] overflow-auto text-sm sm:bottom-auto sm:left-auto sm:right-4 sm:top-[4.5rem] sm:max-h-[calc(100%-15rem)] sm:w-[21.5rem] ${float}`;
+
+function LayerToggle({ checked, onChange, swatch, children }: {
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  swatch: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className="flex min-h-9 items-center gap-2.5">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="flex-1">{children}</span>
+      <span aria-hidden="true" className={`h-3.5 w-3.5 rounded-[3px] ${swatch}`} />
+    </label>
+  );
+}
+
+function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label="Đóng"
+      className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white shadow"
+      onClick={onClick}
+    >
+      <Icon name="x" size={16} stroke={2.2} />
+    </button>
   );
 }

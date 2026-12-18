@@ -364,8 +364,8 @@ function StorageSection() {
 
 export function SettingsPage() {
   return (
-    <div className="flex flex-1 flex-col overflow-auto p-6">
-      <h1 className="text-2xl font-bold">Cấu hình</h1>
+    <div className="page">
+      <h1 className="page-title">Cấu hình</h1>
       <div className="mt-4 max-w-5xl space-y-6">
         <DeadlinesSection />
         <WardsSection />

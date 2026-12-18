@@ -1,21 +1,12 @@
 import { useRef, useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  Image,
-  TouchableOpacity,
-  Alert,
-  ScrollView,
-  ActivityIndicator,
-  PanResponder,
-} from "react-native";
+import { View, StyleSheet, Image, TouchableOpacity, Alert, ScrollView, ActivityIndicator, PanResponder } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { api } from "../src/api";
 import { colors, spacing } from "../src/theme";
+import ScreenHeader from "../src/components/ScreenHeader";
+import { Text } from "../src/components/Type";
 
 const DEFAULT_PLANNING =
   "https://images.unsplash.com/photo-1593449226895-cc469c86c9b0?w=900&q=70";
@@ -23,7 +14,6 @@ const DEFAULT_SATELLITE =
   "https://images.unsplash.com/photo-1754797007234-65f6025a55a9?w=900&q=70";
 
 export default function Compare() {
-  const router = useRouter();
   const [planning, setPlanning] = useState<string>(DEFAULT_PLANNING);
   const [satellite, setSatellite] = useState<string>(DEFAULT_SATELLITE);
   const [planningB64, setPlanningB64] = useState<string | null>(null);
@@ -98,14 +88,8 @@ export default function Compare() {
   };
 
   return (
-    <SafeAreaView style={styles.container} testID="compare-screen">
-      <View style={styles.header}>
-        <TouchableOpacity testID="compare-back" onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>So sánh AI</Text>
-        <View style={{ width: 36 }} />
-      </View>
+    <SafeAreaView edges={["bottom"]} style={styles.container} testID="compare-screen">
+      <ScreenHeader title="So sánh AI" backTestID="compare-back" />
 
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
         <View
@@ -129,21 +113,21 @@ export default function Compare() {
             </View>
           </View>
           <View style={[styles.tag, { left: 12, top: 12 }]}>
-            <Text style={styles.tagText}>QUY HOẠCH</Text>
+            <Text style={styles.tagText}>Quy hoạch</Text>
           </View>
           <View style={[styles.tag, { right: 12, top: 12, backgroundColor: "rgba(0,0,0,0.7)" }]}>
-            <Text style={styles.tagText}>VỆ TINH</Text>
+            <Text style={styles.tagText}>Vệ tinh</Text>
           </View>
         </View>
 
         <View style={styles.uploadRow}>
           <TouchableOpacity testID="upload-planning" style={styles.uploadBtn} onPress={() => pickImage("planning")}>
             <Ionicons name="map-outline" size={18} color={colors.primary} />
-            <Text style={styles.uploadText}>Tải bản đồ quy hoạch</Text>
+            <Text style={styles.uploadText}>Bản đồ quy hoạch</Text>
           </TouchableOpacity>
           <TouchableOpacity testID="upload-satellite" style={styles.uploadBtn} onPress={() => pickImage("satellite")}>
             <Ionicons name="globe-outline" size={18} color={colors.primary} />
-            <Text style={styles.uploadText}>Tải ảnh viễn thám</Text>
+            <Text style={styles.uploadText}>Ảnh viễn thám</Text>
           </TouchableOpacity>
         </View>
 
@@ -188,9 +172,9 @@ export default function Compare() {
                     <View
                       style={[
                         styles.sevBadge,
-                        a.severity === "high" && { backgroundColor: "#FEE2E2" },
-                        a.severity === "medium" && { backgroundColor: "#FFF3E0" },
-                        a.severity === "low" && { backgroundColor: "#E0F2FE" },
+                        a.severity === "high" && { backgroundColor: "#FBEAE8" },
+                        a.severity === "medium" && { backgroundColor: "#FBF0DA" },
+                        a.severity === "low" && { backgroundColor: "#E3F0EB" },
                       ]}
                     >
                       <Text
@@ -219,21 +203,10 @@ export default function Compare() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: "#fff",
-  },
-  backBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 16, fontWeight: "800", color: colors.text },
   compareWrap: {
     height: 380,
     margin: spacing.lg,
+    borderRadius: 14,
     backgroundColor: "#000",
     overflow: "hidden",
   },
@@ -263,9 +236,10 @@ const styles = StyleSheet.create({
     position: "absolute",
     paddingHorizontal: 8,
     paddingVertical: 4,
-    backgroundColor: "rgba(10, 74, 191, 0.9)",
+    borderRadius: 8,
+    backgroundColor: "rgba(18, 63, 53, 0.9)",
   },
-  tagText: { color: "#fff", fontSize: 10, fontWeight: "800", letterSpacing: 1 },
+  tagText: { color: "#fff", fontSize: 13, fontWeight: "700" },
   uploadRow: { flexDirection: "row", paddingHorizontal: spacing.lg, gap: spacing.sm },
   uploadBtn: {
     flex: 1,
@@ -277,8 +251,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#fff",
     borderWidth: 1,
     borderColor: colors.border,
+    borderRadius: 10,
   },
-  uploadText: { color: colors.primary, fontWeight: "600", fontSize: 12 },
+  uploadText: { color: colors.primary, fontWeight: "600", fontSize: 13 },
   analyzeBtn: {
     margin: spacing.lg,
     backgroundColor: colors.primary,
@@ -287,37 +262,39 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     gap: 8,
+    borderRadius: 10,
   },
-  analyzeText: { color: "#fff", fontWeight: "800", fontSize: 15 },
+  analyzeText: { color: "#fff", fontWeight: "700", fontSize: 15 },
   resultBox: {
     marginHorizontal: spacing.lg,
     backgroundColor: "#fff",
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
+    borderRadius: 14,
   },
-  resultTitle: { fontSize: 11, color: colors.textMuted, fontWeight: "800", letterSpacing: 1 },
-  resultSummary: { fontSize: 14, color: colors.text, marginTop: 6, lineHeight: 20 },
+  resultTitle: { fontSize: 13, color: colors.textMuted, fontWeight: "700" },
+  resultSummary: { fontSize: 15, color: colors.text, marginTop: 6, lineHeight: 23 },
   noAnomaly: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     padding: 12,
-    backgroundColor: "#DCFCE7",
+    backgroundColor: "#E4F3EA",
     marginTop: 12,
   },
   noAnomalyText: { color: colors.success, fontWeight: "700" },
   anomalyCard: {
     marginTop: 10,
     padding: 12,
-    backgroundColor: "#FAFAFA",
+    backgroundColor: "#F3F8F6",
     borderLeftWidth: 3,
     borderLeftColor: colors.primary,
   },
   anomalyHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   anomalyType: { fontWeight: "700", color: colors.text, flex: 1 },
   sevBadge: { paddingHorizontal: 8, paddingVertical: 2 },
-  sevText: { fontSize: 10, fontWeight: "800", letterSpacing: 0.5 },
-  anomalyDesc: { color: colors.text, marginTop: 6, fontSize: 13, lineHeight: 18 },
-  anomalyHint: { color: colors.textMuted, marginTop: 4, fontSize: 12 },
+  sevText: { fontSize: 13, fontWeight: "700" },
+  anomalyDesc: { color: colors.text, marginTop: 6, fontSize: 14, lineHeight: 21 },
+  anomalyHint: { color: colors.textMuted, marginTop: 4, fontSize: 13 },
 });

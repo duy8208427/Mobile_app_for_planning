@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { compressImage, errMsg } from "../lib/caseUtils";
+import { Icon } from "./Icon";
 
 export function Label({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
   return (
@@ -59,15 +60,15 @@ export function PhotoPicker({
       {photos.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-2">
           {photos.map((p, i) => (
-            <div key={i} className="relative h-20 w-20 border border-border-subtle">
+            <div key={i} className="relative h-20 w-20 overflow-hidden rounded-[10px] border border-border-subtle">
               <img src={p} alt={`Ảnh ${i + 1}`} className="h-full w-full object-cover" />
               <button
                 type="button"
                 onClick={() => onChange(photos.filter((_, j) => j !== i))}
-                className="absolute right-0 top-0 bg-black/70 px-1 text-xs text-white"
-                title="Xoá ảnh"
+                className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-white"
+                aria-label={`Xóa ảnh ${i + 1}`}
               >
-                ×
+                <Icon name="x" size={13} stroke={2.6} />
               </button>
             </div>
           ))}

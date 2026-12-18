@@ -1,17 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, FlatList, StyleSheet, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import { api } from "../src/api";
 import { colors, spacing } from "../src/theme";
+import ScreenHeader from "../src/components/ScreenHeader";
+import { Text } from "../src/components/Type";
 
 type SocialHousingProject = {
   id: string;
@@ -24,7 +18,6 @@ type SocialHousingProject = {
 };
 
 export default function SocialHousingScreen() {
-  const router = useRouter();
   const [projects, setProjects] = useState<SocialHousingProject[]>([]);
   const [district, setDistrict] = useState("");
   const [loading, setLoading] = useState(true);
@@ -69,18 +62,8 @@ export default function SocialHousingScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container} testID="social-housing-screen">
-      <View style={styles.header}>
-        <TouchableOpacity
-          testID="social-housing-back"
-          onPress={() => router.back()}
-          style={styles.backBtn}
-        >
-          <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Nhà ở xã hội</Text>
-        <View style={{ width: 36 }} />
-      </View>
+    <SafeAreaView edges={["bottom"]} style={styles.container} testID="social-housing-screen">
+      <ScreenHeader title="Nhà ở xã hội" backTestID="social-housing-back" />
 
       <View style={styles.filterWrap}>
         <Text style={styles.filterLabel}>Khu vực</Text>
@@ -177,25 +160,13 @@ export default function SocialHousingScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: "#fff",
-  },
-  backBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 16, fontWeight: "800", color: colors.text },
   filterWrap: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,
     backgroundColor: "#fff",
   },
-  filterLabel: { fontSize: 12, color: colors.textMuted, marginBottom: 6, fontWeight: "700" },
+  filterLabel: { fontSize: 13, color: colors.textMuted, marginBottom: 6, fontWeight: "700" },
   dropdown: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -205,13 +176,15 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     backgroundColor: "#fff",
+    borderRadius: 10,
   },
-  dropdownText: { fontSize: 14, color: colors.text, flex: 1, marginRight: 8 },
+  dropdownText: { fontSize: 15, color: colors.text, flex: 1, marginRight: 8 },
   dropdownMenu: {
     borderWidth: 1,
     borderColor: colors.border,
     borderTopWidth: 0,
     backgroundColor: "#fff",
+    borderRadius: 10,
   },
   dropdownItem: {
     paddingHorizontal: spacing.md,
@@ -219,26 +192,27 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  dropdownItemText: { fontSize: 14, color: colors.text },
+  dropdownItemText: { fontSize: 15, color: colors.text },
   dropdownItemTextActive: { color: colors.primary, fontWeight: "700" },
-  separator: { height: 1, backgroundColor: colors.border },
+  separator: { height: 12 },
   card: {
     backgroundColor: "#fff",
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
+    borderRadius: 14,
   },
   title: {
     fontSize: 16,
-    fontWeight: "800",
-    color: "#7B2D26",
+    fontWeight: "700",
+    color: "#14231F",
     lineHeight: 22,
     marginBottom: 6,
   },
   infoLine: {
-    fontSize: 13,
+    fontSize: 14,
     color: colors.textMuted,
-    lineHeight: 20,
+    lineHeight: 23,
     marginTop: 2,
   },
   label: {
@@ -258,6 +232,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     paddingHorizontal: 14,
     paddingVertical: 8,
+    borderRadius: 10,
   },
   retryText: { color: colors.primary, fontWeight: "700" },
 });

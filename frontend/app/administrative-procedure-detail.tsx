@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { api } from "../src/api";
 import { colors, spacing } from "../src/theme";
+import ScreenHeader from "../src/components/ScreenHeader";
+import { Text } from "../src/components/Type";
 
 type AdministrativeProcedureDetail = {
   id: string;
@@ -29,7 +31,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export default function AdministrativeProcedureDetailScreen() {
-  const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const [detail, setDetail] = useState<AdministrativeProcedureDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -65,18 +66,8 @@ export default function AdministrativeProcedureDetailScreen() {
   }, [id]);
 
   return (
-    <SafeAreaView style={styles.container} testID="administrative-procedure-detail-screen">
-      <View style={styles.header}>
-        <TouchableOpacity
-          testID="administrative-procedure-detail-back"
-          onPress={() => router.back()}
-          style={styles.backBtn}
-        >
-          <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Chi tiết thủ tục</Text>
-        <View style={{ width: 36 }} />
-      </View>
+    <SafeAreaView edges={["bottom"]} style={styles.container} testID="administrative-procedure-detail-screen">
+      <ScreenHeader title="Chi tiết thủ tục" backTestID="administrative-procedure-detail-back" />
 
       {loading ? (
         <View style={styles.centerState}>
@@ -136,44 +127,32 @@ export default function AdministrativeProcedureDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F5FAFF" },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: "#fff",
-  },
-  backBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 16, fontWeight: "800", color: colors.text },
+  container: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing.lg, paddingBottom: spacing.xl },
   topCard: {
     backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#DFE7E3",
     borderRadius: 14,
     padding: spacing.md,
     marginBottom: spacing.md,
   },
-  categoryText: { color: "#1D4ED8", fontWeight: "700", fontSize: 12, marginBottom: 6 },
-  titleText: { color: "#0F172A", fontSize: 19, fontWeight: "800", lineHeight: 26 },
-  summaryText: { color: "#64748B", marginTop: 8, lineHeight: 20 },
+  categoryText: { color: "#17604F", fontWeight: "700", fontSize: 13, marginBottom: 6 },
+  titleText: { color: "#14231F", fontSize: 19, fontWeight: "700", lineHeight: 26 },
+  summaryText: { color: "#53645E", marginTop: 8, lineHeight: 23 },
   sectionCard: {
     backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#DFE7E3",
     borderRadius: 14,
     padding: spacing.md,
     marginBottom: spacing.sm,
   },
-  sectionTitle: { color: "#334155", fontWeight: "800", fontSize: 13, marginBottom: 6 },
+  sectionTitle: { color: "#14231F", fontWeight: "600", fontSize: 16, marginBottom: 6 },
   bulletRow: { flexDirection: "row", alignItems: "flex-start", marginTop: 4 },
-  bullet: { color: "#0F172A", marginRight: 8, lineHeight: 20 },
-  bulletText: { color: "#475569", flex: 1, lineHeight: 20 },
-  infoText: { color: "#475569", lineHeight: 20 },
+  bullet: { color: "#14231F", marginRight: 8, lineHeight: 23 },
+  bulletText: { color: "#53645E", flex: 1, lineHeight: 23 },
+  infoText: { color: "#53645E", lineHeight: 23 },
   centerState: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: spacing.lg },
   stateText: { color: colors.textMuted, textAlign: "center" },
 });

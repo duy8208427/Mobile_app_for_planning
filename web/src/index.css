@@ -2,31 +2,148 @@
 @import "maplibre-gl/dist/maplibre-gl.css";
 
 @theme {
-  --color-primary: #0a4abf;
-  --color-primary-hover: #003699;
-  --color-accent-alert: #ff3b30;
-  --color-accent-warning: #ff9500;
-  --color-accent-success: #34c759;
-  --color-background-base: #f8f9fa;
+  --color-primary: #17604f;
+  --color-primary-hover: #0f4a3c;
+  --color-primary-soft: #e3f0eb;
+  --color-side: #123f35;
+  --color-side-on: #1f5a4c;
+  --color-side-line: #28594d;
+  --color-side-text: #e2ede8;
+  --color-side-muted: #a3bdb4;
+  --color-accent-alert: #b3261e;
+  --color-accent-warning: #7a4b00;
+  --color-accent-success: #1b6b43;
+  --color-alert-soft: #fbeae8;
+  --color-warning-soft: #fbf0da;
+  --color-success-soft: #e4f3ea;
+  --color-background-base: #f3f8f6;
   --color-surface-white: #ffffff;
-  --color-text-main: #09090b;
-  --color-text-muted: #64748b;
-  --color-border-subtle: #e2e8f0;
-  --color-border-strong: #09090b;
-  --font-heading: "Work Sans", system-ui, sans-serif;
-  --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --color-text-main: #14231f;
+  --color-text-muted: #53645e;
+  --color-border-subtle: #dfe7e3;
+  --color-border-strong: #b9cac3;
+  --color-stage-1: #17604f;
+  --color-stage-2: #559581;
+  --color-stage-3: #9cc6b7;
+  --color-stage-4: #cdd7d2;
+  --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
 }
 
-body {
-  margin: 0;
-  font-family: var(--font-body);
-  background: var(--color-background-base);
-  color: var(--color-text-main);
+@layer base {
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    background: var(--color-surface-white);
+    color: var(--color-text-main);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  button,
+  select,
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="file"]) {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:disabled,
+  select:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Corners: controls 10px, panels 14px. Any rounded-* utility overrides these. */
+  button,
+  select,
+  textarea,
+  a.bg-primary,
+  label.bg-primary,
+  input:not([type="checkbox"], [type="radio"], [type="file"]) {
+    border-radius: 10px;
+  }
+  section.border,
+  form.border,
+  fieldset.border,
+  div.border {
+    border-radius: 14px;
+  }
+  .border div.border,
+  form div.border {
+    border-radius: 10px;
+  }
+
+  select,
+  textarea,
+  input:not([type="checkbox"], [type="radio"], [type="file"]) {
+    background-color: var(--color-surface-white);
+    color: var(--color-text-main);
+    min-height: 2.625rem;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1.0625rem;
+    height: 1.0625rem;
+    accent-color: var(--color-primary);
+  }
+  input[type="file"]::file-selector-button {
+    margin-right: 0.75rem;
+    padding: 0.5rem 0.875rem;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 10px;
+    background: var(--color-surface-white);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  label:has(> input[type="file"]:focus-visible) {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  th {
+    font-weight: 500;
+  }
+  tbody tr:last-child {
+    border-bottom-width: 0 !important;
+  }
 }
 
-h1,
-h2,
-h3 {
-  font-family: var(--font-heading);
-  letter-spacing: -0.02em;
+@layer components {
+  .page {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    overflow: auto;
+    padding: 1.75rem clamp(1rem, 2.6vw, 2.25rem) 2.5rem;
+  }
+  .page-title {
+    font-size: 1.625rem;
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+}
+
+.maplibregl-ctrl-group {
+  border-radius: 12px !important;
+}
+.maplibregl-ctrl-group button {
+  width: 40px !important;
+  height: 40px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

@@ -5,6 +5,9 @@ import type { CaseDetail, ViolationCatalog } from "../api/types";
 import { CaseActionPanel } from "../components/CaseActions";
 import { AerialSection, FilesSection } from "../components/CaseEvidence";
 import { InfoGrid, Notice, PhotoGrid, Section } from "../components/CaseUi";
+import { Icon } from "../components/Icon";
+import { SatImage } from "../components/SatImage";
+import { DueDate, StatusChip } from "../components/StatusChip";
 import {
   AI_RULE_LABEL,
   ROLE_LABEL,
@@ -41,36 +44,35 @@ function byLine(name?: string | null, role?: string | null, at?: string | null) 
 function PhaseStepper({ c, catalog }: { c: CaseDetail; catalog: ViolationCatalog }) {
   const final = catalog.statuses[c.status]?.final;
   return (
-    <div>
-      <ol className="grid grid-cols-2 gap-2 md:grid-cols-4">
+    <section aria-label="Giai đoạn xử lý" className="border border-border-subtle bg-surface-white p-5">
+      <ol className="grid grid-cols-2 gap-x-2.5 gap-y-4 md:grid-cols-4">
         {Object.entries(catalog.phases).map(([k, label]) => {
           const n = Number(k);
-          const state =
-            n < c.phase || (final && n === c.phase) ? "done" : n === c.phase ? "current" : "todo";
+          const done = n < c.phase || (!!final && n === c.phase);
+          const current = !done && n === c.phase;
           return (
-            <li
-              key={k}
-              className={`border px-3 py-2 text-xs ${
-                state === "current"
-                  ? "border-primary bg-primary text-white"
-                  : state === "done"
-                  ? "border-accent-success bg-green-50"
-                  : "border-border-subtle bg-surface-white text-text-muted"
-              }`}
-            >
-              <span className="font-semibold">Giai đoạn {k}</span>
-              <span className="block">{label}</span>
+            <li key={k} aria-current={current ? "step" : undefined}>
+              <span
+                className={`block h-[5px] rounded-full ${
+                  done ? "bg-stage-2" : current ? "bg-primary" : "bg-border-subtle"
+                }`}
+              />
+              <span
+                className={`mt-2 flex items-center gap-1.5 text-xs ${
+                  current ? "font-semibold" : "text-text-muted"
+                }`}
+              >
+                {done && <Icon name="check" size={14} stroke={2.4} className="text-primary" />}
+                {label}
+              </span>
             </li>
           );
         })}
       </ol>
-      <p className="mt-3 text-sm">
-        <span className="font-semibold">
-          Bước {c.step}/16:
-        </span>{" "}
-        {catalog.steps[String(c.step)] || ""}
+      <p className="mt-4 border-t border-border-subtle pt-3 text-sm">
+        <span className="font-semibold">Bước {c.step}/16:</span> {catalog.steps[String(c.step)] || ""}
       </p>
-    </div>
+    </section>
   );
 }
 
@@ -117,40 +119,37 @@ export function CaseDetailPage() {
   const timeline = c.timeline || [];
 
   return (
-    <div className="flex flex-1 flex-col overflow-auto p-6">
-      <Link to="/admin/cases" className="text-sm text-primary">
-        ← Hồ sơ vụ việc
+    <div className="page">
+      <Link to="/admin/cases" className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-primary hover:underline">
+        <Icon name="left" size={16} />
+        Hồ sơ vụ việc
       </Link>
-      <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="font-mono text-sm font-semibold text-primary">{c.code}</p>
-          <h1 className="text-2xl font-bold">{c.title}</h1>
-          <p className="mt-1 text-sm text-text-muted">
-            {c.simulated && <span className="mr-2 bg-orange-100 px-1.5 text-xs font-medium">Giả lập</span>}
-            Nguồn: {SOURCE_LABEL[c.source] || c.source}
-            {c.ward_name ? ` · ${c.ward_name}` : ""} · Tạo lúc {formatDateTime(c.created_at)}
-          </p>
-        </div>
-        <div className="text-right">
-          <span className="inline-block border border-border-strong px-3 py-1 text-sm font-semibold">
-            {c.status_label}
-            {c.status === "dang_cam_ket" && ` (lần ${c.commitment_count})`}
-          </span>
+      <header className="mt-3">
+        <h1 className="page-title">{c.title}</h1>
+        <p className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-2 text-sm text-text-muted">
+          <span>{c.code}</span>
+          <StatusChip c={c} />
           {c.deadline && (
-            <p className={`mt-1 text-xs ${c.overdue ? "font-semibold text-accent-alert" : "text-text-muted"}`}>
-              Hạn: {formatDate(c.deadline)}
-              {c.overdue ? " — quá hạn" : ""}
-            </p>
+            <span>
+              Hạn: <DueDate c={c} />
+            </span>
           )}
-        </div>
-      </div>
+          {c.simulated && (
+            <span className="rounded-full bg-warning-soft px-2 text-xs font-medium text-accent-warning">Giả lập</span>
+          )}
+        </p>
+        <p className="mt-1 text-sm text-text-muted">
+          Nguồn: {SOURCE_LABEL[c.source] || c.source}
+          {c.ward_name ? ` · ${c.ward_name}` : ""} · Tạo lúc {formatDateTime(c.created_at)}
+        </p>
+      </header>
 
-      <div className="mt-4">
+      <div className="mt-5">
         <PhaseStepper c={c} catalog={catalog} />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_26rem]">
-        <div className="space-y-4">
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
+        <div className="space-y-5">
           <Section title="Thông tin tiếp nhận">
             <InfoGrid
               rows={[
@@ -181,6 +180,9 @@ export function CaseDetailPage() {
                 ],
               ]}
             />
+            {c.latitude != null && c.longitude != null && (
+              <SatImage lat={c.latitude} lon={c.longitude} className="mt-4 h-52" />
+            )}
             <PhotoGrid photos={c.photos} label="Ảnh người dân gửi" />
           </Section>
 
@@ -223,7 +225,7 @@ export function CaseDetailPage() {
             <Section title={`Cam kết tự tháo dỡ (${c.commitments!.length}/${c.commitment_max ?? "—"} lần)`}>
               <div className="space-y-4">
                 {c.commitments!.map((k) => (
-                  <div key={k.no} className="border-l-2 border-primary pl-3">
+                  <div key={k.no} className="border-t border-border-subtle pt-4 first:border-0 first:pt-0">
                     <p className="font-semibold">Lần {k.no}</p>
                     <InfoGrid
                       rows={[
@@ -283,7 +285,7 @@ export function CaseDetailPage() {
               />
               {c.violator && (
                 <div className="mt-4 border-t border-border-subtle pt-3">
-                  <p className="mb-2 text-xs font-semibold uppercase text-text-muted">Người vi phạm</p>
+                  <p className="mb-2 text-xs font-semibold text-text-muted">Người vi phạm</p>
                   <InfoGrid
                     rows={[
                       ["Họ tên / Tên", c.violator.name],
@@ -493,7 +495,7 @@ export function CaseDetailPage() {
           )}
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-5">
           <CaseActionPanel c={c} catalog={catalog} onUpdated={(updated) => {
               setCase(updated);
               load();
@@ -503,20 +505,29 @@ export function CaseDetailPage() {
             {timeline.length === 0 ? (
               <p className="text-text-muted">Chưa có sự kiện.</p>
             ) : (
-              <ol className="space-y-3">
+              <ol>
                 {timeline.map((t, i) => (
-                  <li key={i} className="border-l-2 border-primary pl-3">
-                    <p className="text-xs text-text-muted">
-                      Bước {t.step} · {formatDateTime(t.at)}
-                    </p>
-                    <p className="font-medium">{t.label}</p>
-                    {(t.by_name || t.by_role) && (
+                  <li key={i} className="flex gap-3 pb-4 last:pb-0">
+                    <span
+                      aria-hidden="true"
+                      className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
+                        i === timeline.length - 1 ? "bg-primary" : "bg-stage-3"
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <p className="font-medium">{t.label}</p>
                       <p className="text-xs text-text-muted">
-                        {t.by_name}
-                        {t.by_role ? ` — ${ROLE_LABEL[t.by_role] || t.by_role}` : ""}
+                        {[
+                          `Bước ${t.step}`,
+                          formatDateTime(t.at),
+                          t.by_name,
+                          t.by_role ? ROLE_LABEL[t.by_role] || t.by_role : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
-                    )}
-                    {t.note && <p className="mt-1 whitespace-pre-wrap text-sm">{t.note}</p>}
+                      {t.note && <p className="mt-1 whitespace-pre-wrap break-words">{t.note}</p>}
+                    </div>
                   </li>
                 ))}
               </ol>

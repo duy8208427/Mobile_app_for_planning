@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
+import { View, TouchableOpacity, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { api } from "../api";
@@ -31,6 +31,7 @@ import {
   RecheckForm,
   RemindForm,
 } from "./CaseActionsExtra";
+import { Text } from "./Type";
 
 // ---------------------------------------------------------------------------
 // Types and helpers
@@ -76,7 +77,7 @@ function PrecheckForm({ caseData, catalog, submit, busy }: FormProps) {
 
   return (
     <View>
-      <FieldLabel>ĐỐI CHIẾU DỮ LIỆU</FieldLabel>
+      <FieldLabel>Đối chiếu dữ liệu</FieldLabel>
       {!ctx && !ctxError ? <ActivityIndicator color={colors.primary} /> : null}
       {ctxError ? <InfoBox tone="danger">{ctxError}</InfoBox> : null}
       {ctx ? (
@@ -143,7 +144,7 @@ ${ctx.suggestion_reason}` : ""}
         </View>
       ) : null}
 
-      <FieldLabel>KẾT QUẢ TIỀN KIỂM</FieldLabel>
+      <FieldLabel>Kết quả tiền kiểm</FieldLabel>
       <Chips
         testIDPrefix="precheck-result"
         options={[
@@ -155,12 +156,12 @@ ${ctx.suggestion_reason}` : ""}
       />
       {result === "violation" ? (
         <>
-          <FieldLabel>HÀNH VI NGHI VẤN</FieldLabel>
+          <FieldLabel>Hành vi nghi vấn</FieldLabel>
           <Chips options={codeOptions(catalog)} value={code} onChange={setCode} />
         </>
       ) : (
         <>
-          <FieldLabel>LÝ DO ĐÓNG HỒ SƠ</FieldLabel>
+          <FieldLabel>Lý do đóng hồ sơ</FieldLabel>
           <Chips
             options={["nhan_nham", "khong_vi_pham"].map((k) => ({ value: k, label: catalog?.close_reasons?.[k] || k }))}
             value={closeReason}
@@ -168,7 +169,7 @@ ${ctx.suggestion_reason}` : ""}
           />
         </>
       )}
-      <FieldLabel>GHI CHÚ</FieldLabel>
+      <FieldLabel>Ghi chú</FieldLabel>
       <Input value={note} onChangeText={setNote} multiline placeholder="Kết quả đối chiếu bản đồ, giấy phép..." />
       <SubmitButton
         busy={busy}
@@ -206,11 +207,11 @@ function AssignForm({ caseData, catalog, officers, submit, busy }: FormProps) {
   }, [officers, officerId]);
   return (
     <View>
-      <FieldLabel>CÁN BỘ KHU VỰC</FieldLabel>
+      <FieldLabel>Cán bộ khu vực</FieldLabel>
       <OfficerPicker officers={officers} value={officerId} onChange={setOfficerId} />
-      <FieldLabel>HẠN KIỂM TRA THỰC ĐỊA</FieldLabel>
+      <FieldLabel>Hạn kiểm tra thực địa</FieldLabel>
       <DateField value={due} onChange={setDue} quick={[1, 3, 5, 7]} />
-      <FieldLabel>CHỈ ĐẠO</FieldLabel>
+      <FieldLabel>Chỉ đạo</FieldLabel>
       <Input value={instructions} onChangeText={setInstructions} multiline placeholder="Nội dung cần kiểm tra..." />
       <SubmitButton
         busy={busy}
@@ -303,28 +304,28 @@ function SubmitRecordForm({ caseData, catalog, submit, busy }: FormProps) {
           <InfoBox tone="warn">
             Hộ dân đang trong thời gian cam kết. Chỉ lập biên bản ngay khi hộ dân chống đối hoặc tiếp tục xây.
           </InfoBox>
-          <FieldLabel>LÝ DO LẬP BIÊN BẢN NGAY *</FieldLabel>
+          <FieldLabel>Lý do lập biên bản ngay *</FieldLabel>
           <Input value={reason} onChangeText={setReason} multiline placeholder="Vẫn tiếp tục xây, không hợp tác..." testID="record-reason-input" />
         </>
       ) : null}
-      <FieldLabel>SỐ BIÊN BẢN *</FieldLabel>
+      <FieldLabel>Số biên bản *</FieldLabel>
       <Input value={recordNo} onChangeText={setRecordNo} placeholder="VD: 12/BB-VPHC" testID="record-no-input" />
-      <FieldLabel>NỘI DUNG VI PHẠM *</FieldLabel>
+      <FieldLabel>Nội dung vi phạm *</FieldLabel>
       <Input value={description} onChangeText={setDescription} multiline placeholder="Mô tả hiện trạng, hành vi vi phạm..." />
       <FieldLabel>DIỆN TÍCH VI PHẠM (m²)</FieldLabel>
       <Input value={area} onChangeText={setArea} keyboardType="decimal-pad" placeholder="VD: 45.5" />
-      <FieldLabel>HÀNH VI VI PHẠM *</FieldLabel>
+      <FieldLabel>Hành vi vi phạm *</FieldLabel>
       <Chips options={codeOptions(catalog)} value={code} onChange={setCode} />
-      <FieldLabel>LOẠI CÔNG TRÌNH *</FieldLabel>
+      <FieldLabel>Loại công trình *</FieldLabel>
       <Chips options={workTypeOptions(catalog)} value={workType} onChange={setWorkType} />
-      <FieldLabel>TÌNH TRẠNG THI CÔNG *</FieldLabel>
+      <FieldLabel>Tình trạng thi công *</FieldLabel>
       <Chips options={dictOptions(catalog?.construction_states)} value={state} onChange={setState} />
 
-      <FieldLabel>NGƯỜI VI PHẠM *</FieldLabel>
+      <FieldLabel>Người vi phạm *</FieldLabel>
       <Input value={vName} onChangeText={setVName} placeholder="Họ tên / tên tổ chức" />
       <Input value={vPhone} onChangeText={setVPhone} keyboardType="phone-pad" placeholder="Số điện thoại" style={{ marginTop: 8 }} />
       <Input value={vAddress} onChangeText={setVAddress} placeholder="Địa chỉ" style={{ marginTop: 8 }} />
-      <FieldLabel>ĐỐI TƯỢNG *</FieldLabel>
+      <FieldLabel>Đối tượng *</FieldLabel>
       <Chips options={dictOptions(catalog?.subject_types)} value={subject} onChange={setSubject} />
       <Text style={styles.hint}>Số điện thoại trùng tài khoản người dân sẽ cho phép họ xem quyết định trên ứng dụng.</Text>
 
@@ -335,7 +336,7 @@ function SubmitRecordForm({ caseData, catalog, submit, busy }: FormProps) {
         onChange={setStopOrder}
       />
       <PhotoPicker
-        label="ẢNH CHỤP BIÊN BẢN ĐÃ KÝ * (1–4)"
+        label="Ảnh chụp biên bản đã ký * (1–4)"
         photos={recordPhotos}
         onChange={setRecordPhotos}
         max={4}
@@ -343,7 +344,7 @@ function SubmitRecordForm({ caseData, catalog, submit, busy }: FormProps) {
         testID="record-document-photos"
       />
       <PhotoPicker
-        label="ẢNH BẰNG CHỨNG HIỆN TRƯỜNG * (1–6)"
+        label="Ảnh bằng chứng hiện trường * (1–6)"
         photos={photos}
         onChange={setPhotos}
         max={6}
@@ -362,7 +363,7 @@ function ReturnRecordForm({ submit, busy }: FormProps) {
   const [note, setNote] = useState("");
   return (
     <View>
-      <FieldLabel>NỘI DUNG CẦN BỔ SUNG *</FieldLabel>
+      <FieldLabel>Nội dung cần bổ sung *</FieldLabel>
       <Input value={note} onChangeText={setNote} multiline placeholder="Ghi rõ nội dung cần bổ sung, chỉnh sửa..." />
       <SubmitButton
         busy={busy}
@@ -463,23 +464,23 @@ function DecideForm({ caseData, catalog, submit, busy, again }: FormProps & { ag
           Đã ghi nhận tiếp tục thi công sau biên bản ({caseData.repeat.clause === "k12" ? "khoản 12" : "khoản 11"} Điều 25).
         </InfoBox>
       ) : null}
-      <FieldLabel>SỐ QUYẾT ĐỊNH *</FieldLabel>
+      <FieldLabel>Số quyết định *</FieldLabel>
       <Input value={decisionNo} onChangeText={setDecisionNo} placeholder="VD: 25/QĐ-XPVPHC" testID="decision-no-input" />
-      <FieldLabel>HÀNH VI VI PHẠM</FieldLabel>
+      <FieldLabel>Hành vi vi phạm</FieldLabel>
       <Chips
         options={codeOptions(catalog).filter((o) => !again || o.value === code)}
         value={code}
         onChange={setCode}
       />
       {violation ? <Text style={styles.hint}>Căn cứ: {violation.legal_basis}</Text> : null}
-      <FieldLabel>LOẠI CÔNG TRÌNH</FieldLabel>
+      <FieldLabel>Loại công trình</FieldLabel>
       <Chips options={workTypeOptions(catalog)} value={workType} onChange={setWorkType} />
-      <FieldLabel>ĐỐI TƯỢNG</FieldLabel>
+      <FieldLabel>Đối tượng</FieldLabel>
       <Chips options={dictOptions(catalog?.subject_types)} value={subject} onChange={setSubject} />
-      <FieldLabel>TÌNH TRẠNG THI CÔNG</FieldLabel>
+      <FieldLabel>Tình trạng thi công</FieldLabel>
       <Chips options={dictOptions(catalog?.construction_states)} value={state} onChange={setState} />
 
-      <FieldLabel>MỨC PHẠT (ĐỒNG) *</FieldLabel>
+      <FieldLabel>Mức phạt (đồng) *</FieldLabel>
       {range ? (
         <InfoBox tone={k12 ? "warn" : undefined}>
           {k12 ? "Khung khoản 12 (tái phạm sau quyết định): " : "Khung phạt: "}
@@ -495,9 +496,9 @@ function DecideForm({ caseData, catalog, submit, busy, again }: FormProps & { ag
         </InfoBox>
       ) : null}
 
-      <FieldLabel>BIỆN PHÁP KHẮC PHỤC</FieldLabel>
+      <FieldLabel>Biện pháp khắc phục</FieldLabel>
       <Input value={remedy} onChangeText={setRemedy} multiline />
-      <FieldLabel>HÌNH THỨC XỬ PHẠT BỔ SUNG</FieldLabel>
+      <FieldLabel>Hình thức xử phạt bổ sung</FieldLabel>
       <Input value={extra} onChangeText={setExtra} multiline placeholder="Nếu có" />
 
       {permitEligible ? (
@@ -510,12 +511,12 @@ function DecideForm({ caseData, catalog, submit, busy, again }: FormProps & { ag
       ) : null}
       {!permitTrack ? (
         <>
-          <FieldLabel>HẠN KHẮC PHỤC *</FieldLabel>
+          <FieldLabel>Hạn khắc phục *</FieldLabel>
           <DateField value={deadline} onChange={setDeadline} quick={[...new Set([catalog?.deadlines.demolish_days ?? 15, 30, 60])]} />
         </>
       ) : null}
 
-      <PhotoPicker label="ẢNH QUYẾT ĐỊNH ĐÃ KÝ (KHÔNG BẮT BUỘC)" photos={photos} onChange={setPhotos} max={4} />
+      <PhotoPicker label="Ảnh quyết định đã ký (không bắt buộc)" photos={photos} onChange={setPhotos} max={4} />
       {catalog?.legal_note ? <Text style={styles.legalNote}>{catalog.legal_note}</Text> : null}
       <SubmitButton busy={busy} label={again ? "Ban hành quyết định mới" : "Ban hành quyết định"} onPress={onSubmit} testID="action-decide-submit" />
     </View>
@@ -536,9 +537,9 @@ function ReportContinuingForm({ caseData, submit, busy }: FormProps) {
           ? "Sau khi đã có quyết định: ghi nhận theo khoản 12 Điều 25, Admin sẽ lập quyết định mới ngay trong hồ sơ này."
           : "Trước khi ra quyết định: hồ sơ chuyển sang hành vi tiếp tục thi công sau biên bản (khoản 11 Điều 25)."}
       </InfoBox>
-      <FieldLabel>MÔ TẢ HIỆN TRẠNG *</FieldLabel>
+      <FieldLabel>Mô tả hiện trạng *</FieldLabel>
       <Input value={note} onChangeText={setNote} multiline placeholder="Công trình vẫn tiếp tục thi công..." />
-      <PhotoPicker label="ẢNH HIỆN TRƯỜNG" photos={photos} onChange={setPhotos} max={3} />
+      <PhotoPicker label="Ảnh hiện trường" photos={photos} onChange={setPhotos} max={3} />
       <SubmitButton
         busy={busy}
         tone="danger"
@@ -562,7 +563,7 @@ function SubmitPermitForm({ caseData, catalog, submit, busy }: FormProps) {
       {caseData.permit_track?.deadline ? (
         <InfoBox>Hạn được cấp/điều chỉnh giấy phép: {formatDate(caseData.permit_track.deadline)}</InfoBox>
       ) : null}
-      <FieldLabel>SỐ GIẤY PHÉP XÂY DỰNG *</FieldLabel>
+      <FieldLabel>Số giấy phép xây dựng *</FieldLabel>
       <Input value={permitNo} onChangeText={setPermitNo} placeholder="VD: 123/GPXD" />
       <Text style={styles.hint}>Sau khi nộp, Cán bộ khu vực sẽ kiểm tra hiện trạng trong {catalog?.permit_days.check ?? 5} ngày.</Text>
       <SubmitButton
@@ -618,16 +619,16 @@ function ReportRemediationForm({ caseData, submit, busy }: FormProps) {
         onChange={setFinePaid}
       />
       {finePaid ? (
-        <PhotoPicker label="ẢNH BIÊN LAI NỘP PHẠT *" photos={receipt} onChange={setReceipt} max={1} otherChars={totalPhotoChars(photos)} />
+        <PhotoPicker label="Ảnh biên lai nộp phạt *" photos={receipt} onChange={setReceipt} max={1} otherChars={totalPhotoChars(photos)} />
       ) : null}
       <PhotoPicker
-        label="ẢNH HIỆN TRẠNG SAU KHẮC PHỤC * (1–5)"
+        label="Ảnh hiện trạng sau khắc phục * (1–5)"
         photos={photos}
         onChange={setPhotos}
         max={5}
         otherChars={totalPhotoChars(receipt)}
       />
-      <FieldLabel>GHI CHÚ</FieldLabel>
+      <FieldLabel>Ghi chú</FieldLabel>
       <Input value={note} onChangeText={setNote} multiline placeholder="Đã tháo dỡ phần vi phạm..." />
       <SubmitButton
         busy={busy}
@@ -659,11 +660,11 @@ function RequestReinspectionForm({ caseData, catalog, officers, submit, busy }: 
   }, [officers, officerId]);
   return (
     <View>
-      <FieldLabel>CÁN BỘ HẬU KIỂM</FieldLabel>
+      <FieldLabel>Cán bộ hậu kiểm</FieldLabel>
       <OfficerPicker officers={officers} value={officerId} onChange={setOfficerId} />
-      <FieldLabel>HẠN HẬU KIỂM</FieldLabel>
+      <FieldLabel>Hạn hậu kiểm</FieldLabel>
       <DateField value={due} onChange={setDue} quick={[3, 5, 7, 10]} />
-      <FieldLabel>GHI CHÚ</FieldLabel>
+      <FieldLabel>Ghi chú</FieldLabel>
       <Input value={note} onChangeText={setNote} multiline />
       <SubmitButton
         busy={busy}
@@ -695,7 +696,7 @@ function ReinspectForm({ caseData, submit, busy }: FormProps) {
       ) : caseData.remediation ? (
         <InfoBox>Người vi phạm đã báo cáo khắc phục. Kiểm tra hiện trạng thực tế.</InfoBox>
       ) : null}
-      <FieldLabel>KẾT QUẢ</FieldLabel>
+      <FieldLabel>Kết quả</FieldLabel>
       <Chips
         options={[
           { value: "pass", label: permitCheck ? "Phù hợp giấy phép" : "Đạt – đã khắc phục" },
@@ -707,8 +708,8 @@ function ReinspectForm({ caseData, submit, busy }: FormProps) {
       {!permitCheck && result === "fail" ? (
         <InfoBox tone="danger">Không đạt: hồ sơ chuyển sang đề xuất cưỡng chế và báo cho Admin.</InfoBox>
       ) : null}
-      <PhotoPicker label="ẢNH HIỆN TRẠNG * (1–6)" photos={photos} onChange={setPhotos} max={6} />
-      <FieldLabel>GHI CHÚ</FieldLabel>
+      <PhotoPicker label="Ảnh hiện trạng * (1–6)" photos={photos} onChange={setPhotos} max={6} />
+      <FieldLabel>Ghi chú</FieldLabel>
       <Input value={note} onChangeText={setNote} multiline />
       <SubmitButton
         busy={busy}
@@ -731,7 +732,7 @@ function CloseForm({ submit, busy }: FormProps) {
   const [note, setNote] = useState("");
   return (
     <View>
-      <FieldLabel>GHI CHÚ ĐÓNG HỒ SƠ</FieldLabel>
+      <FieldLabel>Ghi chú đóng hồ sơ</FieldLabel>
       <Input value={note} onChangeText={setNote} multiline placeholder="Đã thi hành xong" />
       <SubmitButton
         busy={busy}
@@ -848,7 +849,7 @@ export default function CaseActionPanel({
 
   return (
     <View style={styles.panel}>
-      <Text style={styles.panelTitle}>{main.length || fineFirst ? "VIỆC CẦN LÀM" : "VIỆC CÓ THỂ LÀM"}</Text>
+      <Text style={styles.panelTitle}>{main.length || fineFirst ? "Việc cần làm" : "Việc có thể làm"}</Text>
       {actions.map((a) => {
         const isOpen = open === a;
         const Form = FORMS[a];
@@ -856,14 +857,16 @@ export default function CaseActionPanel({
           <View key={a} style={[styles.actionCard, isOpen && styles.actionCardOpen]}>
             <TouchableOpacity
               testID={`case-action-${a}`}
-              style={styles.actionHead}
+              style={[styles.actionHead, isOpen && { backgroundColor: colors.primary }]}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: isOpen }}
               onPress={() => setOpen(isOpen ? null : a)}
             >
               <View style={styles.actionIcon}>
-                <Ionicons name={(ACTION_ICONS[a] || "ellipse-outline") as any} size={18} color={colors.primary} />
+                <Ionicons name={(ACTION_ICONS[a] || "ellipse-outline") as any} size={20} color={isOpen ? "#fff" : colors.primary} />
               </View>
-              <Text style={styles.actionTitle}>{actionLabel(a, caseData, role)}</Text>
-              <Ionicons name={isOpen ? "chevron-up" : "chevron-down"} size={18} color={colors.textMuted} />
+              <Text style={[styles.actionTitle, isOpen && { color: "#fff" }]}>{actionLabel(a, caseData, role)}</Text>
+              <Ionicons name={isOpen ? "chevron-up" : "chevron-down"} size={18} color={isOpen ? "#fff" : colors.textMuted} />
             </TouchableOpacity>
             {isOpen ? (
               <View style={styles.actionBody}>

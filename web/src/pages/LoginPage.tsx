@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
+import { Brand } from "../components/Brand";
 import { useAuth } from "../auth/AuthContext";
 
 const ACCOUNTS = [
@@ -48,20 +49,18 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
+    <div className="flex min-h-screen items-center justify-center bg-side p-4">
       <form
         onSubmit={onSubmit}
-        className="w-full max-w-md border border-border-strong bg-surface-white p-8 shadow-sm"
+        className="w-full max-w-md rounded-[14px] bg-surface-white p-8"
       >
-        <p className="text-xs font-medium uppercase tracking-widest text-text-muted">
-          Quản trị
-        </p>
-        <h1 className="mt-2 text-2xl font-bold">Đăng nhập</h1>
+        <Brand subtitle="Bảng quản trị" />
+        <h1 className="mt-8 page-title">Đăng nhập</h1>
         <p className="mt-1 text-sm text-text-muted">
           Dành cho cán bộ quản lý quy hoạch
         </p>
         {error && (
-          <p className="mt-4 border border-accent-alert bg-red-50 px-3 py-2 text-sm text-accent-alert">
+          <p className="mt-4 border border-accent-alert bg-alert-soft px-3 py-2 text-sm text-accent-alert">
             {error}
           </p>
         )}
@@ -112,7 +111,7 @@ export function LoginPage() {
         <button
           type="submit"
           disabled={submitting}
-          className="mt-6 w-full bg-primary py-2.5 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
+          className="mt-6 w-full bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
           data-testid="login-submit"
         >
           {submitting ? "Đang đăng nhập…" : "Đăng nhập"}

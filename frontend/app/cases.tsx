@@ -1,25 +1,21 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  RefreshControl,
-  ActivityIndicator,
-  ScrollView,
-} from "react-native";
+import { View, StyleSheet, FlatList, TouchableOpacity, RefreshControl, ActivityIndicator, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { api } from "../src/api";
 import { useAuth } from "../src/auth";
 import { colors, spacing } from "../src/theme";
 import { PHASE_SHORT } from "../src/cases";
 import CaseRow, { sortByDeadline, type CaseListItem } from "../src/components/CaseRow";
+import ScreenHeader from "../src/components/ScreenHeader";
+import { Text } from "../src/components/Type";
 
 export default function CasesScreen() {
-  const router = useRouter();
+  return <CaseListScreen />;
+}
+
+export function CaseListScreen({ tab = false }: { tab?: boolean }) {
   const { user } = useAuth();
   const params = useLocalSearchParams<{ phase?: string; overdue?: string; view?: string }>();
   const role = user?.role;
@@ -79,14 +75,8 @@ export default function CasesScreen() {
   const title = isAdmin ? "Hồ sơ vụ việc" : isManager ? "Việc được giao" : view === "violator" ? "Quyết định xử phạt của tôi" : "Phản ánh của tôi";
 
   return (
-    <SafeAreaView style={styles.container} testID="cases-screen">
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} testID="cases-back">
-          <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{title}</Text>
-        <View style={{ width: 36 }} />
-      </View>
+    <SafeAreaView edges={["bottom"]} style={styles.container} testID="cases-screen">
+      <ScreenHeader title={title} back={!tab} backTestID="cases-back" />
 
       <View style={styles.filters}>
         {isCitizen ? (
@@ -118,7 +108,7 @@ export default function CasesScreen() {
                     onPress={() => setPhase(p)}
                   >
                     <Text style={[styles.chipText, phase === p && { color: "#fff" }]}>
-                      {p ? `${p}. ${PHASE_SHORT[p]}` : "Tất cả"}
+                      {p ? PHASE_SHORT[p] : "Tất cả"}
                     </Text>
                   </TouchableOpacity>
                 ))
@@ -173,44 +163,30 @@ export default function CasesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: "#fff",
-  },
-  backBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 16, fontWeight: "800", color: colors.text },
-  filters: { backgroundColor: "#fff", borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: 10 },
-  chips: { paddingHorizontal: spacing.md, gap: 6 },
+  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  filters: { paddingTop: 14 },
+  chips: { paddingHorizontal: spacing.md, gap: 8 },
   chip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: "#fff",
-  },
-  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: 12, fontWeight: "700", color: colors.text },
-  segment: {
-    flexDirection: "row",
-    marginHorizontal: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    gap: 6,
+    paddingHorizontal: 15,
+    minHeight: 42,
     borderRadius: 10,
-    overflow: "hidden",
+    backgroundColor: colors.primarySoft,
   },
-  segBtn: { flex: 1, paddingVertical: 9, alignItems: "center", backgroundColor: "#fff" },
+  chipText: { fontSize: 14, fontWeight: "600", color: colors.text },
+  segment: { flexDirection: "row", marginHorizontal: spacing.md, gap: 8 },
+  segBtn: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.primarySoft,
+  },
   segBtnOn: { backgroundColor: colors.primary },
-  segText: { fontSize: 13, fontWeight: "700", color: colors.text },
+  segText: { fontSize: 14, fontWeight: "600", color: colors.text },
   empty: { alignItems: "center", padding: spacing.xl, gap: 8 },
   emptyText: { color: colors.textMuted, textAlign: "center" },
 });

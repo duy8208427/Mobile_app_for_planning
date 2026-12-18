@@ -1,7 +1,9 @@
-import { View, Text, StyleSheet } from "react-native";
+import { View, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { colors, spacing } from "../theme";
-import { FINAL_STATUSES, PHASE_SHORT, deadlineText, formatDate, formatDateTime } from "../cases";
+import { colors } from "../theme";
+import StatusPill, { caseTone } from "./StatusPill";
+import { FINAL_STATUSES, PHASE_SHORT, daysUntil, deadlineText, formatDate, formatDateTime } from "../cases";
+import { Text } from "./Type";
 
 /** 4-phase progress bar with the current phase highlighted. */
 export function PhaseBar({ phase, status }: { phase?: number; status?: string }) {
@@ -15,27 +17,23 @@ export function PhaseBar({ phase, status }: { phase?: number; status?: string })
           const done = final ? p <= current : p < current;
           const active = !final && p === current;
           return (
-            <View
-              key={p}
-              style={[
-                styles.seg,
-                done && { backgroundColor: closedEarly ? colors.textMuted : colors.success },
-                active && { backgroundColor: colors.primary },
-              ]}
-            />
+            <View key={p} style={{ flex: 1 }}>
+              <View
+                style={[
+                  styles.seg,
+                  done && { backgroundColor: closedEarly ? colors.textMuted : colors.stageDone },
+                  active && { backgroundColor: colors.primary },
+                ]}
+              />
+              <View style={styles.barLabelRow}>
+                {done ? <Ionicons name="checkmark" size={13} color={colors.primary} /> : null}
+                <Text style={[styles.barLabel, active && { color: colors.text, fontWeight: "600" }]} numberOfLines={1}>
+                  {PHASE_SHORT[p]}
+                </Text>
+              </View>
+            </View>
           );
         })}
-      </View>
-      <View style={styles.barLabels}>
-        {[1, 2, 3, 4].map((p) => (
-          <Text
-            key={p}
-            style={[styles.barLabel, p === current && { color: colors.text, fontWeight: "800" }]}
-            numberOfLines={1}
-          >
-            {p}. {PHASE_SHORT[p]}
-          </Text>
-        ))}
       </View>
     </View>
   );
@@ -55,33 +53,31 @@ type HeaderProps = {
 
 export function CaseHeader(p: HeaderProps) {
   const final = FINAL_STATUSES.includes(p.status || "");
+  const days = daysUntil(p.deadline);
   return (
-    <View style={styles.headerCard}>
-      <View style={styles.headerTop}>
-        <Text style={styles.code}>{p.code || "Hồ sơ"}</Text>
-        <Text style={styles.stepText}>Bước {p.step || 1}/16</Text>
-      </View>
+    <View>
+      <Text style={styles.meta}>
+        {p.code || "Hồ sơ"} · Bước {p.step || 1}/16
+      </Text>
       {p.title ? <Text style={styles.title}>{p.title}</Text> : null}
-      <View style={styles.statusRow}>
-        <View style={[styles.statusPill, final && { backgroundColor: "#DCFCE7" }]}>
-          <Text style={[styles.statusText, final && { color: "#166534" }]}>{p.statusLabel || "—"}</Text>
-        </View>
-        {p.overdue ? (
-          <View style={[styles.statusPill, { backgroundColor: "#FEE2E2" }]}>
-            <Text style={[styles.statusText, { color: colors.alert }]}>Quá hạn</Text>
-          </View>
-        ) : null}
+      <View style={{ marginTop: 8 }}>
+        <StatusPill label={p.statusLabel} tone={caseTone(p.status)} />
       </View>
-      {p.phaseLabel ? <Text style={styles.phaseLabel}>Giai đoạn {p.phase}: {p.phaseLabel}</Text> : null}
       {p.deadline && !final ? (
         <View style={styles.deadlineRow}>
-          <Ionicons name="time-outline" size={14} color={p.overdue ? colors.alert : colors.textMuted} />
-          <Text style={[styles.deadlineText, p.overdue && { color: colors.alert, fontWeight: "700" }]}>
-            Hạn: {formatDate(p.deadline)} ({deadlineText(p.deadline)})
+          <Ionicons name="time-outline" size={16} color={p.overdue ? colors.alert : colors.textMuted} />
+          <Text
+            style={[
+              styles.deadlineText,
+              days != null && days <= 3 && { color: colors.warning, fontWeight: "600" },
+              p.overdue && { color: colors.alert, fontWeight: "600" },
+            ]}
+          >
+            Hạn {formatDate(p.deadline)} · {deadlineText(p.deadline)}
           </Text>
         </View>
       ) : null}
-      <View style={{ marginTop: spacing.md }}>
+      <View style={{ marginTop: 14 }}>
         <PhaseBar phase={p.phase} status={p.status} />
       </View>
     </View>
@@ -106,15 +102,15 @@ export function Timeline({ items }: { items: TimelineItem[] }) {
         return (
           <View key={i} style={styles.tlRow}>
             <View style={styles.tlRail}>
-              <View style={[styles.tlDot, last && { backgroundColor: colors.primary, borderColor: colors.primary }]} />
+              <View style={[styles.tlDot, last && { backgroundColor: colors.primary }]} />
               {!last ? <View style={styles.tlLine} /> : null}
             </View>
             <View style={styles.tlBody}>
               <Text style={styles.tlLabel}>
-                {t.step ? `Bước ${t.step}. ` : ""}
                 {t.label}
               </Text>
               <Text style={styles.tlMeta}>
+                {t.step ? `Bước ${t.step} · ` : ""}
                 {formatDateTime(t.at)}
                 {t.by_name ? ` · ${t.by_name}` : ""}
               </Text>
@@ -128,42 +124,21 @@ export function Timeline({ items }: { items: TimelineItem[] }) {
 }
 
 const styles = StyleSheet.create({
-  barRow: { flexDirection: "row", gap: 4 },
-  seg: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.border },
-  barLabels: { flexDirection: "row", gap: 4, marginTop: 4 },
-  barLabel: { flex: 1, fontSize: 10, color: colors.textMuted },
-  headerCard: {
-    backgroundColor: "#fff",
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 14,
-    padding: spacing.md,
-  },
-  headerTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  code: { fontSize: 13, fontWeight: "800", color: colors.primary, letterSpacing: 0.4 },
-  stepText: { fontSize: 12, fontWeight: "700", color: colors.textMuted },
-  title: { fontSize: 18, fontWeight: "800", color: colors.text, marginTop: 6 },
-  statusRow: { flexDirection: "row", gap: 6, marginTop: 8, flexWrap: "wrap" },
-  statusPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: "#E0F2FE" },
-  statusText: { fontSize: 12, fontWeight: "700", color: colors.primary },
-  phaseLabel: { fontSize: 12, color: colors.textMuted, marginTop: 8 },
-  deadlineRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 6 },
-  deadlineText: { fontSize: 12, color: colors.textMuted },
-  empty: { color: colors.textMuted, fontSize: 13 },
+  barRow: { flexDirection: "row", gap: 6 },
+  seg: { height: 5, borderRadius: 3, backgroundColor: colors.border },
+  barLabelRow: { flexDirection: "row", alignItems: "center", gap: 2, marginTop: 5 },
+  barLabel: { fontSize: 13, lineHeight: 18, color: colors.textMuted, flexShrink: 1 },
+  meta: { fontSize: 14, color: colors.textMuted },
+  title: { fontSize: 20, lineHeight: 28, fontWeight: "700", color: colors.text, marginTop: 4 },
+  deadlineRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
+  deadlineText: { fontSize: 14, color: colors.textMuted },
+  empty: { color: colors.textMuted, fontSize: 14 },
   tlRow: { flexDirection: "row" },
   tlRail: { width: 18, alignItems: "center" },
-  tlDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    borderWidth: 2,
-    borderColor: colors.success,
-    backgroundColor: "#fff",
-    marginTop: 4,
-  },
-  tlLine: { flex: 1, width: 2, backgroundColor: colors.border, marginTop: 2 },
-  tlBody: { flex: 1, paddingLeft: 8, paddingBottom: 14 },
-  tlLabel: { fontSize: 13, fontWeight: "700", color: colors.text },
-  tlMeta: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
-  tlNote: { fontSize: 12, color: colors.text, marginTop: 4, fontStyle: "italic" },
+  tlDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: "#9CC6B7", marginTop: 5 },
+  tlLine: { flex: 1, width: 2, backgroundColor: colors.primarySoft, marginTop: 3 },
+  tlBody: { flex: 1, paddingLeft: 10, paddingBottom: 16 },
+  tlLabel: { fontSize: 15, lineHeight: 22, fontWeight: "600", color: colors.text },
+  tlMeta: { fontSize: 13, lineHeight: 19, color: colors.textMuted },
+  tlNote: { fontSize: 14, lineHeight: 21, color: colors.text, marginTop: 3 },
 });

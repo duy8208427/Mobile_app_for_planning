@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from "react-native";
+import { View, StyleSheet, ScrollView, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
+import { useLocalSearchParams } from "expo-router";
 import { getPermitById, type ConstructionPermit } from "../src/data/constructionPermits";
 import { colors, spacing } from "../src/theme";
+import ScreenHeader from "../src/components/ScreenHeader";
+import { Text } from "../src/components/Type";
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
@@ -16,7 +17,6 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 export default function BuildingPermitDetail() {
-  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [permit, setPermit] = useState<ConstructionPermit | undefined>();
   const [loading, setLoading] = useState(true);
@@ -29,18 +29,8 @@ export default function BuildingPermitDetail() {
   }, [id]);
 
   return (
-    <SafeAreaView style={styles.container} testID="building-permit-detail-screen">
-      <View style={styles.header}>
-        <TouchableOpacity
-          testID="building-permit-detail-back"
-          onPress={() => router.back()}
-          style={styles.backBtn}
-        >
-          <Ionicons name="chevron-back" size={22} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Chi tiết GPXD</Text>
-        <View style={{ width: 36 }} />
-      </View>
+    <SafeAreaView edges={["bottom"]} style={styles.container} testID="building-permit-detail-screen">
+      <ScreenHeader title="Chi tiết GPXD" backTestID="building-permit-detail-back" />
 
       <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
         {loading ? (
@@ -54,7 +44,7 @@ export default function BuildingPermitDetail() {
 
             <View style={styles.divider} />
 
-            <Text style={styles.sectionTitle}>THÔNG TIN GIẤY PHÉP</Text>
+            <Text style={styles.sectionTitle}>Thông tin giấy phép</Text>
             <View style={styles.card}>
               <DetailRow label="Mã giấy phép" value={permit.permitCode} />
               <DetailRow label="Ngày cấp" value={permit.permitDate} />
@@ -62,7 +52,7 @@ export default function BuildingPermitDetail() {
               <DetailRow label="Loại công trình" value={permit.projectType || "—"} />
             </View>
 
-            <Text style={styles.sectionTitle}>CHỦ ĐẦU TƯ & ĐỊA ĐIỂM</Text>
+            <Text style={styles.sectionTitle}>Chủ đầu tư và địa điểm</Text>
             <View style={styles.card}>
               <DetailRow label="Chủ đầu tư" value={permit.investor} />
               <DetailRow label="Địa điểm" value={permit.address} />
@@ -71,7 +61,7 @@ export default function BuildingPermitDetail() {
 
             {permit.note ? (
               <>
-                <Text style={styles.sectionTitle}>GHI CHÚ</Text>
+                <Text style={styles.sectionTitle}>Ghi chú</Text>
                 <Text style={styles.note}>{permit.note}</Text>
               </>
             ) : null}
@@ -88,37 +78,23 @@ export default function BuildingPermitDetail() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: "#fff",
-  },
-  backBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 16, fontWeight: "800", color: colors.text },
   title: {
     fontSize: 22,
-    fontWeight: "800",
-    color: "#7B2D26",
-    letterSpacing: -0.3,
+    fontWeight: "700",
+    color: "#14231F",
     lineHeight: 28,
   },
   permitLine: {
     fontSize: 15,
     fontWeight: "600",
-    color: "#0E7490",
+    color: "#17604F",
     marginTop: 8,
   },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.md },
   sectionTitle: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: colors.textMuted,
-    letterSpacing: 1,
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
     marginBottom: spacing.sm,
     marginTop: spacing.sm,
   },
@@ -128,17 +104,17 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: spacing.md,
     marginBottom: spacing.sm,
+    borderRadius: 14,
   },
   row: { marginBottom: spacing.sm },
   rowLabel: {
-    fontSize: 11,
-    fontWeight: "800",
+    fontSize: 13,
+    fontWeight: "700",
     color: colors.textMuted,
-    letterSpacing: 0.5,
     marginBottom: 4,
   },
-  rowValue: { fontSize: 14, color: colors.text, lineHeight: 20 },
-  note: { fontSize: 14, color: colors.text, lineHeight: 22 },
+  rowValue: { fontSize: 15, color: colors.text, lineHeight: 23 },
+  note: { fontSize: 15, color: colors.text, lineHeight: 22 },
   empty: { padding: spacing.xl, alignItems: "center" },
   emptyText: { color: colors.textMuted },
 });

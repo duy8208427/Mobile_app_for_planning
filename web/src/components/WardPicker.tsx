@@ -99,7 +99,7 @@ export function WardPicker({
       {value.length > 0 ? (
         <ul className="mt-3 flex flex-wrap gap-2" data-testid="ward-chosen">
           {value.map((code) => (
-            <li key={code} className="flex items-center gap-2 border border-border-strong px-2 py-1">
+            <li key={code} className="flex items-center gap-2 rounded-full bg-primary-soft py-1 pl-3 pr-2 font-medium">
               {names[code] || `Mã ${code}`}
               <button
                 type="button"

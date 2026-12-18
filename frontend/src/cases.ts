@@ -170,7 +170,13 @@ export function formatDateTime(value?: string | null): string {
   const s = String(value);
   const d = new Date(s.endsWith("Z") || /[+-]\d\d:\d\d$/.test(s) ? s : `${s}Z`);
   if (isNaN(d.getTime())) return s;
-  return d.toLocaleString("vi-VN");
+  return d.toLocaleString("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 }
 
 /** ISO date (YYYY-MM-DD) for today + n days, in local time. */

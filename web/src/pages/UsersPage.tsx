@@ -202,9 +202,9 @@ export function UsersPage() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <header className="shrink-0 border-b border-border-subtle bg-surface-white px-6 py-4">
+      <header className="shrink-0 border-b border-border-subtle bg-surface-white px-[clamp(1rem,2.6vw,2.25rem)] py-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-bold">Người dùng</h1>
+          <h1 className="page-title">Người dùng</h1>
           <div className="flex gap-3">
             <button type="button" onClick={openAudit} className="border border-border-strong px-4 py-2 text-sm">
               Nhật ký tài khoản
@@ -232,7 +232,8 @@ export function UsersPage() {
               key={value || "all"}
               type="button"
               onClick={() => setFilter(value)}
-              className={`border px-3 py-1 text-xs font-medium ${
+              aria-pressed={filter === value}
+              className={`min-h-9 border px-4 text-sm font-medium ${
                 filter === value
                   ? "border-primary bg-primary text-white"
                   : "border-border-subtle bg-surface-white"
@@ -243,20 +244,20 @@ export function UsersPage() {
           ))}
         </div>
       </header>
-      <div className="flex flex-1 overflow-hidden">
-        <ul className="w-full max-w-md overflow-y-auto border-r border-border-subtle bg-background-base">
+      <div className="flex flex-1 flex-col overflow-auto md:flex-row md:overflow-hidden">
+        <ul className="w-full overflow-y-auto md:max-w-sm border-b border-border-subtle md:border-b-0 md:border-r">
           {users.map((u) => (
             <li key={u.id}>
               <button
                 type="button"
                 onClick={() => openUser(u)}
-                className={`w-full border-b border-border-subtle p-4 text-left hover:bg-surface-white ${
-                  selected?.id === u.id && !creating ? "bg-surface-white" : ""
+                className={`w-full rounded-none border-b border-border-subtle px-5 py-3.5 text-left hover:bg-primary-soft ${
+                  selected?.id === u.id && !creating ? "bg-primary-soft" : ""
                 }`}
               >
                 <p className="font-medium">{u.full_name}</p>
                 <p className="text-xs text-text-muted">{u.email}</p>
-                <span className="mt-1 inline-block text-xs font-medium uppercase text-primary">
+                <span className="mt-1 inline-block text-xs font-medium text-primary">
                   {ROLE_LABELS[u.role]}
                 </span>
                 {u.locked && <span className="ml-2 text-xs font-semibold text-accent-alert">Đã khóa</span>}
@@ -279,7 +280,7 @@ export function UsersPage() {
               {audit.length === 0 && <p className="mt-4 text-text-muted">Chưa có thay đổi nào.</p>}
               <ul className="mt-4 space-y-4 text-sm">
                 {audit.map((a) => (
-                  <li key={a.id} className="border-l-2 border-primary pl-3">
+                  <li key={a.id} className="border-b border-border-subtle pb-4">
                     <p className="text-xs text-text-muted">
                       {formatDateTime(a.at)} · {a.by_name}
                     </p>
@@ -413,7 +414,7 @@ export function UsersPage() {
                     type="button"
                     onClick={onDelete}
                     disabled={saving}
-                    className="border border-accent-alert px-6 py-2 text-sm font-semibold text-accent-alert hover:bg-red-50 disabled:opacity-60"
+                    className="border border-accent-alert px-6 py-2 text-sm font-semibold text-accent-alert hover:bg-alert-soft disabled:opacity-60"
                     data-testid="user-delete-button"
                   >
                     Xóa

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import { errMsg } from "../lib/caseUtils";
+import { Brand } from "../components/Brand";
 
 const inputCls = "mt-1 w-full border border-border-subtle px-3 py-2";
 
@@ -33,9 +34,10 @@ export function SetPasswordPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
-      <form onSubmit={onSubmit} className="w-full max-w-md border border-border-strong bg-surface-white p-8 shadow-sm">
-        <h1 className="text-2xl font-bold">Đặt mật khẩu</h1>
+    <div className="flex min-h-screen items-center justify-center bg-side p-4">
+      <form onSubmit={onSubmit} className="w-full max-w-md rounded-[14px] bg-surface-white p-8">
+        <Brand subtitle="Tài khoản" />
+        <h1 className="mt-8 page-title">Đặt mật khẩu</h1>
         {done ? (
           <p className="mt-4" role="status">
             Đã đặt mật khẩu cho <strong>{done}</strong>. Mở link đăng nhập trong email để vào hệ thống.

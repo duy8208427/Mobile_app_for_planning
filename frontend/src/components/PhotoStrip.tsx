@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, Modal, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { colors } from "../theme";
+import { Text } from "./Type";
 
 /** Hàng ảnh nhỏ, chạm vào để xem ảnh lớn. */
 export default function PhotoStrip({ photos, label }: { photos?: (string | null | undefined)[]; label?: string }) {
@@ -28,9 +29,9 @@ export default function PhotoStrip({ photos, label }: { photos?: (string | null 
 }
 
 const styles = StyleSheet.create({
-  label: { fontSize: 11, color: colors.textMuted },
-  photo: { width: 120, height: 120, borderRadius: 8, backgroundColor: "#E2E8F0" },
+  label: { fontSize: 13, color: colors.textMuted },
+  photo: { width: 92, height: 92, borderRadius: 10, backgroundColor: "#DFE7E3" },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.9)", alignItems: "center", justifyContent: "center", padding: 12 },
   big: { width: "100%", height: "88%" },
-  close: { color: "#fff", marginTop: 8, fontSize: 13 },
+  close: { color: "#fff", marginTop: 8, fontSize: 14 },
 });
