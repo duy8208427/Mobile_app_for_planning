@@ -1,5 +1,7 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header, Request
 from dotenv import load_dotenv
+from fastapi.responses import JSONResponse
+from pymongo.errors import OperationFailure
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
@@ -30,6 +32,16 @@ client = AsyncIOMotorClient(MONGO_URL, serverSelectionTimeoutMS=5000, tz_aware=T
 db = client[DB_NAME]
 
 app = FastAPI(title="QuyHoạch AI API")
+
+
+@app.exception_handler(OperationFailure)
+async def on_db_failure(_request: Request, exc: OperationFailure):
+    """Say it plainly when the database is full instead of a bare 500 (shown as 'no connection')."""
+    logging.getLogger(__name__).error("MongoDB: %s", exc, exc_info=exc)
+    if "space quota" in str(exc):
+        return JSONResponse(status_code=507, content={
+            "detail": "Cơ sở dữ liệu đã đầy nên không lưu được. Báo Admin dọn dữ liệu hoặc nâng gói MongoDB."})
+    return JSONResponse(status_code=500, content={"detail": "Lỗi cơ sở dữ liệu. Vui lòng thử lại."})
 api_router = APIRouter(prefix="/api")
 
 # ---------- Models ----------

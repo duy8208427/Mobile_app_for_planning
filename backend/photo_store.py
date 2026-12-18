@@ -57,7 +57,7 @@ class PhotoStore:
         mime, body = check_data_url(data_url, mimes)
         pid = uuid.uuid4().hex
         await self.db.case_photos.insert_one(
-            {"id": pid, "case_id": case_id, "mime": mime, "body": body, "created_at": now})
+            {"id": pid, "case_id": case_id, "mime": mime, "body": base64.b64decode(body), "created_at": now})
         return REF + pid
 
     async def externalize(self, case_id: str, value, now, key: str = ""):
@@ -92,4 +92,7 @@ class PhotoStore:
         if exp < time.time() or not hmac.compare_digest(self._sig(pid, exp).encode(), sig.encode()):
             return None
         doc = await self.db.case_photos.find_one({"id": pid}, {"_id": 0, "mime": 1, "body": 1})
-        return (doc["mime"], base64.b64decode(doc["body"])) if doc else None
+        if not doc:
+            return None
+        body = doc["body"]  # the first photos were saved as base64 text
+        return doc["mime"], base64.b64decode(body) if isinstance(body, str) else bytes(body)

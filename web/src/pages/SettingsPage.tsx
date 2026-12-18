@@ -268,6 +268,59 @@ function RemindersSection() {
   );
 }
 
+interface Storage {
+  used: number;
+  limit: number;
+  collections: { name: string; count: number; data: number; indexes: number }[];
+}
+const STORAGE_LABEL: Record<string, string> = {
+  parcels: "Thửa đất",
+  planning_zones: "Vùng quy hoạch",
+  case_photos: "Ảnh và tệp hồ sơ",
+  cases: "Hồ sơ vụ việc",
+  reports: "Phản ánh",
+  buildings: "Mái nhà AI",
+  violations: "Nghi vấn AI",
+  notifications: "Thông báo",
+  permits: "Giấy phép xây dựng",
+};
+const mb = (n: number) => (n / 1048576).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+
+/** Đầy dung lượng là MongoDB chặn mọi thao tác lưu: phải thấy trước. */
+function StorageSection() {
+  const [data, setData] = useState<Storage | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api<Storage>("/admin/storage").then(setData).catch((e) => setError(errMsg(e, "Không đọc được dung lượng")));
+  }, []);
+  const percent = data ? Math.round((data.used / data.limit) * 100) : 0;
+  return (
+    <Section title="Dung lượng dữ liệu">
+      {error && <Notice tone="alert">{error}</Notice>}
+      {data && (
+        <>
+          <p data-testid="storage-used">
+            Đã dùng <strong>{mb(data.used)} MB</strong> trên {mb(data.limit)} MB ({percent}%).
+          </p>
+          {percent >= 85 && (
+            <div className="mt-2">
+              <Notice tone="alert">Sắp hết chỗ. Khi đầy, hệ thống không lưu được hồ sơ và ảnh mới.</Notice>
+            </div>
+          )}
+          <ul className="mt-2 space-y-1">
+            {data.collections.slice(0, 6).map((c) => (
+              <li key={c.name}>
+                {STORAGE_LABEL[c.name] || c.name}: {mb(c.data + c.indexes)} MB
+                <span className="text-text-muted"> · {c.count.toLocaleString("vi-VN")} bản ghi</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Section>
+  );
+}
+
 export function SettingsPage() {
   return (
     <div className="flex flex-1 flex-col overflow-auto p-6">
@@ -276,6 +329,7 @@ export function SettingsPage() {
         <DeadlinesSection />
         <WardsSection />
         <RemindersSection />
+        <StorageSection />
       </div>
     </div>
   );

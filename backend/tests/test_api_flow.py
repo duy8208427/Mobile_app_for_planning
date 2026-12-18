@@ -247,3 +247,9 @@ def test_simulation_and_aerial_photos(api, who, db):
     real = db.cases.insert_one({"id": "real", "status": "da_dong", "simulated": False}).inserted_id
     ok(api.delete("/api/admin/simulation", headers=who["admin"]))
     assert db.cases.count_documents({"simulated": True}) == 0 and db.cases.find_one({"_id": real})
+
+
+def test_storage_report_is_for_admin(api, who):
+    body = ok(api.get("/api/admin/storage", headers=who["admin"]))
+    assert body["used"] > 0 and {"parcels", "case_photos"} <= {c["name"] for c in body["collections"]}
+    assert api.get("/api/admin/storage", headers=who["officer"]).status_code == 403

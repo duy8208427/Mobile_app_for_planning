@@ -14,6 +14,10 @@ import deadlines
 import reminder_job
 
 
+# Atlas M0. Đổi bằng biến STORAGE_LIMIT_MB khi nâng gói.
+STORAGE_LIMIT = int(os.environ.get("STORAGE_LIMIT_MB") or 512) * 1024 * 1024
+
+
 class WardUpdate(BaseModel):
     name: str
 
@@ -81,6 +85,20 @@ def create_settings_router(db, get_current_user, require_staff, require_admin, n
                 "by_id": admin["id"], "by_name": admin["full_name"], "at": now_utc(),
             })
         return {"code": code, "name": name}
+
+    # ---------------- Dung lượng dữ liệu ----------------
+    @router.get("/admin/storage")
+    async def storage(_admin=Depends(require_admin)):
+        """Space used per collection. MongoDB Atlas free tier blocks every write at 512 MB."""
+        rows = []
+        for name in await db.list_collection_names():
+            if name.startswith("system."):
+                continue
+            s = await db.command("collStats", name)
+            rows.append({"name": name, "count": s.get("count", 0), "data": s.get("size", 0),
+                         "indexes": s.get("totalIndexSize", 0), "index_sizes": s.get("indexSizes") or {}})
+        rows.sort(key=lambda r: -(r["data"] + r["indexes"]))
+        return {"used": sum(r["data"] + r["indexes"] for r in rows), "limit": STORAGE_LIMIT, "collections": rows}
 
     # ---------------- Nhắc hạn hằng ngày ----------------
     @router.get("/cron/reminders")
